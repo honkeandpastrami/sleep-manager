@@ -282,10 +282,13 @@ def heartbeat() -> dict[str, Any]:
         current_app.extensions["config_compat"] = True
         return {"op": "heartbeat", "state": new_state.value, "config_compatible": True}
     else:
+        # The checksum comes from the request body: cap its length and strip
+        # line breaks so it cannot forge log lines.
+        logged_checksum = str(sleeper_checksum)[:64].replace("\r", "").replace("\n", "")
         logger.error(
             "Config checksum mismatch: waker=%s, sleeper=%s",
             waker_checksum,
-            sleeper_checksum,
+            logged_checksum,
         )
         current_app.extensions["config_compat"] = False
         return {
