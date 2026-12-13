@@ -21,6 +21,10 @@ updates:
   - package-ecosystem: uv
     directory: /
     versioning-strategy: lockfile-only
+    # Include indirect dependencies (urllib3 via requests, werkzeug via flask):
+    # by default Dependabot only updates the direct ones.
+    allow:
+      - dependency-type: all
     schedule:
       interval: weekly
       day: friday

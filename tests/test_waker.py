@@ -1,3 +1,4 @@
+import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -198,6 +199,21 @@ class TestWakerEndpoints:
         assert data["config_compatible"] is False
         assert "waker_checksum" in data
         assert app.extensions["config_compat"] is False
+
+    def test_heartbeat_checksum_cannot_inject_log_lines(
+        self, client: FlaskClient, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """A checksum with line breaks is logged on one line, truncated."""
+        with caplog.at_level(logging.ERROR, logger="sleep_manager.waker"):
+            client.post(
+                "/waker/heartbeat",
+                headers={"X-API-Key": "test-api-key"},
+                json={"checksum": "abc\r\nFAKE LOG LINE" + "x" * 100},
+            )
+        messages = [r.getMessage() for r in caplog.records if "checksum mismatch" in r.getMessage()]
+        assert len(messages) == 1
+        assert "\n" not in messages[0] and "\r" not in messages[0]
+        assert "x" * 60 not in messages[0]
 
     def test_heartbeat_with_no_body(self, app: Flask, client: FlaskClient) -> None:
         """Heartbeat with no body treats missing checksum as mismatch."""
