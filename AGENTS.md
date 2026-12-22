@@ -65,4 +65,4 @@ Every merge to `main` is a release (`.github/workflows/release.yml`). The versio
 - Python 3.11+, uv
 - Lint: Ruff (`tox -e lint`)
 - Type check: Ty (`tox -e typecheck`)
-- Docs: Sphinx (`tox -e docs`)
+- Docs: Markdown in `docs/`, read on GitHub; no build step
