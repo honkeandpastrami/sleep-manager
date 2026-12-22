@@ -10,7 +10,7 @@ Build-Depends: debhelper-compat (= 13),
                python3-hatch-vcs
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Homepage: https://honkeandpastrami.github.io/sleep-manager/
+Homepage: https://github.com/honkeandpastrami/sleep-manager
 
 Package: sleep-manager
 Architecture: all
