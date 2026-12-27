@@ -57,12 +57,10 @@ State transitions:
 
 ## Heartbeat flow
 
-The sleeper sends a `POST /waker/heartbeat` every `heartbeat_interval` seconds (default 60s). After a suspend is requested, heartbeats are suppressed for `2 × heartbeat_interval` seconds to prevent the waker from immediately returning to OFF and then re-waking the machine.
+The sleeper sends a `POST /waker/heartbeat` every `heartbeat_interval` seconds (default 60s). After a suspend is requested, the waker ignores heartbeats for `2 × heartbeat_interval` seconds, so that a late one doesn't turn the state back to ON.
 
 ## Backups
 
 ```bash
 sudo cp /etc/sleep-manager/sleep-manager-config.toml /backup/
-sudo cp /etc/systemd/system/sleep-manager.service /backup/
-sudo cp /etc/systemd/system/sleep-manager-delay.service /backup/
 ```

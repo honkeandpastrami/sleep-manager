@@ -4,8 +4,8 @@ Sleep Manager loads configuration from TOML. The default path is:
 
 `/etc/sleep-manager/sleep-manager-config.toml`
 
-You can override this path with the `SLEEP_MANAGER_CONFIG_PATH` environment
-variable.
+You can override this path with `--config` or the `SLEEP_MANAGER_CONFIG_PATH`
+environment variable.
 Both machines can use the same config content; the active role is derived from the
 machine hostname matching `waker.name` or `sleeper.name`.
 Shared settings live under `[common]`. Only the APIs for the detected role are exposed.
@@ -44,7 +44,7 @@ status_verb = "is-system-running"
 ## Key settings
 
 - `common.api_key`: Required. Shared secret for all authenticated endpoints.
-- `common.domain`: DNS domain used to build machine URLs.
+- `common.domain`: DNS domain used to build machine URLs. See [name resolution](#name-resolution).
 - `common.port`: HTTP port used by both machines (default 51339).
 - `common.default_request_timeout`: Timeout (seconds) for waker -> sleeper requests.
 
@@ -65,7 +65,7 @@ status_verb = "is-system-running"
 
 These keys are optional and have built-in defaults.
 
-- `heartbeat_interval` (default `60`): Seconds between heartbeats the sleeper sends to the waker. After a suspend is requested, heartbeats are suppressed for `2 × heartbeat_interval` seconds to prevent the waker state machine from bouncing back to OFF immediately.
+- `heartbeat_interval` (default `60`): Seconds between heartbeats the sleeper sends to the waker. After a suspend is requested, the waker ignores heartbeats for `2 × heartbeat_interval` seconds, so that a late one doesn't turn the state back to ON.
 - `wake_timeout` (default `120`): Seconds the waker waits in the WAKING state before marking the wake attempt as FAILED.
 - `heartbeat_miss_threshold` (default `3`): Number of consecutive missed heartbeats before the waker transitions to OFF.
 
@@ -74,6 +74,10 @@ These keys are optional and have built-in defaults.
 Sleep Manager selects the role based on the machine hostname. If the hostname matches
 `waker.name` (or `waker.name` + `common.domain`), the waker APIs are enabled. If it
 matches `sleeper.name` (or `sleeper.name` + `common.domain`), the sleeper APIs are enabled.
+
+## Name resolution
+
+Each machine reaches the other as `name.domain`, for example `sleeper.example.com`. If that name doesn't resolve, it tries `name.local`, which Avahi (mDNS) answers on the LAN. So the machines find each other without a DNS server as long as each `name` is that machine's hostname. The package installs `avahi-daemon` and `libnss-mdns` for this.
 
 ## Security notes
 

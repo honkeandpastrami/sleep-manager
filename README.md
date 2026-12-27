@@ -1,13 +1,11 @@
 # Sleep Manager
 
-Sleep Manager controls sleep/wake cycles between two machines on the same LAN. A **waker** sends Wake-on-LAN packets; a **sleeper** suspends itself on demand. Both run the same Flask app — the active role is inferred from the hostname matching `waker.name` or `sleeper.name` in config.
+Sleep Manager controls sleep/wake cycles between two machines on the same LAN. A **waker** sends Wake-on-LAN packets; a **sleeper** suspends itself on demand. Both run the same service, a single binary; the active role is inferred from the hostname matching `waker.name` or `sleeper.name` in config.
 
 ## Requirements
 
-- Python 3.11+
-- Two Linux machines with systemd on the same LAN
+- Two Debian machines (12 or 13; amd64, armhf or arm64) on the same LAN
 - Wake-on-LAN capable NIC on the sleeper
-- `etherwake` and `ethtool` installed on the waker
 
 ## Install (Debian)
 

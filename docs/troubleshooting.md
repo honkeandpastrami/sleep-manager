@@ -18,8 +18,11 @@ sudo cat /etc/sleep-manager/sleep-manager-config.toml
 ```bash
 ping sleeper_url
 ping waker_url
-nslookup sleeper_url
+getent hosts sleeper_url.localdomain   # name.domain, tried first
+getent hosts sleeper_url.local         # mDNS, tried when that one doesn't resolve
 ```
+
+If the `.local` name doesn't resolve, check that `avahi-daemon` runs on both machines, that `libnss-mdns` is installed, and that the firewall allows UDP port 5353.
 
 ## Wake-on-LAN not working
 
@@ -33,8 +36,11 @@ sudo ethtool eth0 | grep -i wake
 
 ## Permission errors
 
+The service runs as `sleep-manager` and must be able to read the config:
+
 ```bash
-sudo chown -R sleep-manager:sleep-manager /usr/lib/sleep-manager
+sudo chown root:sleep-manager /etc/sleep-manager/sleep-manager-config.toml
+sudo chmod 640 /etc/sleep-manager/sleep-manager-config.toml
 ```
 
 ## State machine stuck or wrong state
@@ -54,10 +60,10 @@ curl -H "X-API-Key: your-api-key" http://waker_url:51339/waker/status
 
 ## Heartbeat issues
 
-If the waker logs repeated "missed heartbeat" warnings:
+If the waker turns to OFF while the sleeper runs:
 
 1. Check the sleeper service is running: `systemctl status sleep-manager` on the sleeper.
-2. Verify the sleeper can reach the waker: `curl -k http://waker_url:<port>/health`.
+2. Verify the sleeper can reach the waker: `curl http://waker_url:<port>/health`.
 3. Check `heartbeat_miss_threshold` — the default is 3 missed heartbeats before the waker transitions to OFF.
 
 ## Config mismatch between machines

@@ -6,3 +6,4 @@
 - [Troubleshooting](troubleshooting.md)
 - [HomeKit integration](homebridge.md)
 - [API reference](api/index.md)
+- [Development](development.md)

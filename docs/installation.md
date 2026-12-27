@@ -2,11 +2,9 @@
 
 ## Prerequisites
 
-- Debian 12 (bookworm) or 13 (trixie), or another Linux distribution with systemd
-- Python 3.11+
+- Debian 12 (bookworm) or 13 (trixie) on both machines: amd64, armhf (Raspberry Pi 2 or newer) or arm64
 - Root/sudo access on both machines
 - Wake-on-LAN capable NIC on the sleeper machine
-- `etherwake` and `ethtool` installed
 
 ## Debian Package Installation
 
@@ -19,76 +17,25 @@ printf 'Types: deb\nURIs: https://honkeandpastrami.github.io/debian-repo\nSuites
 sudo apt update && sudo apt install sleep-manager
 ```
 
-The package's Python dependencies (`python3-flask`, `python3-requests`,
-`gunicorn`) come from Debian; installing it downloads nothing from PyPI.
-
 Edit the config file (see [configuration](configuration.md) for all options):
 
 ```bash
 sudo nano /etc/sleep-manager/sleep-manager-config.toml
 ```
 
-Start and enable the service:
+Restart the service to apply it:
 
 ```bash
-sudo systemctl start sleep-manager
-sudo systemctl enable sleep-manager
+sudo systemctl restart sleep-manager
 ```
 
-## Manual Installation
+### Upgrading from 2.x
 
-Without the Debian package, install with [uv](https://docs.astral.sh/uv/)
-into a virtual environment; uv fetches the Python dependencies from PyPI.
+`apt` keeps the config file, and a 2.x machine and a 3.x machine work together, so upgrade them in any order. The service opens port 51339 itself now: the upgrade removes the nginx site that did. If nothing else uses nginx, `sudo apt autoremove` removes it, along with the Python packages.
 
-Install system dependencies:
+### Trying a pull request's package
 
-```bash
-sudo apt update
-sudo apt install etherwake ethtool
-```
-
-Create the application user and directory:
-
-```bash
-sudo mkdir -p /usr/lib/sleep-manager
-sudo useradd --system --user-group --shell /bin/false sleep-manager
-```
-
-Create a virtual environment and install from a checkout of this repository:
-
-```bash
-sudo uv venv /usr/lib/sleep-manager/venv
-sudo uv pip install --python /usr/lib/sleep-manager/venv .
-```
-
-Install systemd services:
-
-```bash
-sudo cp systemd/sleep-manager.service /etc/systemd/system/
-sudo cp systemd/sleep-manager-delay.service /etc/systemd/system/
-```
-
-The unit runs Debian's `/usr/bin/gunicorn`; point it at the venv's instead
-with a drop-in, `/etc/systemd/system/sleep-manager.service.d/venv.conf`:
-
-```ini
-[Service]
-ExecStart=
-ExecStart=/usr/lib/sleep-manager/venv/bin/gunicorn \
-    --bind unix:/run/sleep-manager/sleep-manager.sock \
-    --workers 1 \
-    --timeout 30 \
-    "sleep_manager:create_app()"
-```
-
-Then enable it:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable sleep-manager
-```
-
-Then create and edit the config file as above. See [configuration](configuration.md) for all options.
+Every CI run keeps the packages it built. Open the pull request's `ci` run on GitHub, download `deb-amd64`, `deb-armhf` or `deb-arm64` from the run's artifacts, unzip it, and install it with `sudo apt install ./sleep-manager_*.deb`.
 
 ## Wake-on-LAN setup (sleeper)
 
@@ -108,28 +55,4 @@ Or manually with ethtool:
 sudo ethtool -s <iface> wol g
 ```
 
-## Packaging (Build the .deb)
-
-The release package is built on Debian 12 and installs on Debian 12 and 13.
-With docker, build it in a clean Debian 12 container, then install it and run
-the test suite against Debian's packages on each release:
-
-```bash
-deb=$(scripts/in-debian.sh bookworm scripts/debian-build.sh)
-scripts/in-debian.sh bookworm scripts/debian-test.sh "$deb"
-scripts/in-debian.sh trixie scripts/debian-test.sh "$deb"
-```
-
-`debian-test.sh` changes the container it runs in (it installs packages and
-writes `/etc`), so run it only through `in-debian.sh`.
-
-To build directly on a Debian machine, install the build dependencies from
-`debian/control` and build:
-
-```bash
-sudo apt update
-sudo apt build-dep ./
-./scripts/build-deb.sh
-```
-
-For operations and troubleshooting, see [operations](operations.md) and [troubleshooting](troubleshooting.md).
+To build the package, see [development](development.md). For operations and troubleshooting, see [operations](operations.md) and [troubleshooting](troubleshooting.md).

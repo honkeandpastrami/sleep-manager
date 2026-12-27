@@ -4,7 +4,7 @@ These endpoints are available on the sleeper machine. All of them require the `X
 
 ## GET /sleeper/config
 
-Returns the app's configuration, with `common.api_key` hidden, plus `config_checksum`.
+Returns the configuration, with `common.api_key` hidden, plus `config_checksum`.
 
 ```bash
 curl -H "X-API-Key: your-api-key" http://sleeper_url:51339/sleeper/config
