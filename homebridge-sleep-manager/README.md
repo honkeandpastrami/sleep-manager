@@ -23,7 +23,7 @@ Add to `accessories` in Homebridge's `config.json`:
 }
 ```
 
-`api_key` is `common.api_key` from the sleep-manager config. The plugin signs requests with it, so this machine's clock must be right.
+`api_key` is `common.api_key` from the sleep-manager config. The plugin signs requests with it, so this machine needs NTP.
 
 Optional:
 
