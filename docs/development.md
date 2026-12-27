@@ -4,7 +4,7 @@ The service is one Rust binary. The Homebridge plugin, in `homebridge-sleep-mana
 
 ## Commands
 
-`just --list` shows them all; CI runs the same recipes.
+`just --list` shows them all, and CI runs the same recipes.
 
 ```bash
 just check                      # format, lints, licenses, shell scripts, tests
@@ -13,7 +13,7 @@ just deb-smoke armhf bookworm   # build one, install it and run it in a Debian c
 just two-machines trixie        # upgrade a waker and a sleeper from 2.5.7 in containers
 ```
 
-`just check` needs `cargo-deny` and `shellcheck`. The packages need `cargo-zigbuild`, `zig` and `cargo-deb`; the last two recipes also need docker, and qemu for armhf and arm64.
+`just check` needs `cargo-deny` and `shellcheck`. The packages need `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes also need docker, and qemu for armhf and arm64.
 
 ## Layout
 
@@ -21,7 +21,7 @@ just two-machines trixie        # upgrade a waker and a sleeper from 2.5.7 in co
 |---|---|
 | `src/config.rs`, `src/host.rs` | The config file, its checksum, and the role this machine has |
 | `src/pyjson.rs` | JSON written as Python writes it, which the checksum depends on |
-| `src/state.rs` | The waker's state machine; time is passed in |
+| `src/state.rs` | The waker's state machine. Time is passed in |
 | `src/peer.rs` | Requests to the other machine, with the `.local` fallback |
 | `src/heartbeat.rs` | The sleeper's heartbeats |
 | `src/commands.rs` | Runs `etherwake` and `systemctl` |

@@ -9,7 +9,7 @@
 # leaves nothing behind, and running it again picks the same version.
 #
 # Labels: `release:major`, `release:minor` (or none) and `release:patch` pick
-# the bump; Dependabot's pull requests are always a patch.
+# the bump. Dependabot's pull requests are always a patch.
 name: release
 
 on:

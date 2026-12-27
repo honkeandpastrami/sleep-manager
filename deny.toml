@@ -18,7 +18,7 @@ allow = [
 confidence-threshold = 0.9
 
 [licenses.private]
-# This crate isn't published; its license is the repo's.
+# This crate isn't published, and its license is the repo's.
 ignore = true
 
 [bans]

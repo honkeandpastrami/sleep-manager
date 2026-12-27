@@ -45,7 +45,7 @@ impl Commands {
         })
     }
 
-    /// Starts a command and doesn't wait for it; its result is only logged.
+    /// Starts a command and doesn't wait for it. Its result is only logged.
     pub fn start(&self, args: &[&str]) -> io::Result<()> {
         let mut child = self.command(args).spawn()?;
         let name = args.join(" ");

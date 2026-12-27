@@ -25,7 +25,7 @@ The following endpoints do not require authentication:
 
 ## Response Format
 
-Responses are JSON, except `GET /`, which returns plain text. Each endpoint's response is described on its page. Error responses contain an `error` object; see [error types](errors.md).
+Responses are JSON, except `GET /`, which returns plain text. Each endpoint's response is described on its page. Error responses contain an `error` object (see [error types](errors.md)).
 
 ## HTTP Status Codes
 
@@ -34,7 +34,7 @@ Responses are JSON, except `GET /`, which returns plain text. Each endpoint's re
 - `404` — Not Found
 - `500` — Internal Server Error
 
-`GET /waker/suspend` also returns `200` when the waker can't reach the sleeper; check `sleeper_status` in the [response](waker.md#get-wakersuspend).
+`GET /waker/suspend` also returns `200` when the waker can't reach the sleeper. Check `sleeper_status` in the [response](waker.md#get-wakersuspend).
 
 ## Pages
 

@@ -68,7 +68,7 @@ impl Config {
 pub struct Section(pub Map<String, Value>);
 
 impl Section {
-    /// `name` or `NAME`; empty when the file has neither.
+    /// `name` or `NAME`, or empty when the file has neither.
     fn from_table(table: &toml::Table, name: &str) -> Result<Self> {
         let Some(section) = table.get(name).or_else(|| table.get(&name.to_uppercase())) else {
             return Ok(Self::default());
@@ -97,7 +97,7 @@ impl Section {
         self.get(key).map(plain).ok_or(MissingKey(key))
     }
 
-    /// The value as a number, which may be written as text; `default` when
+    /// The value as a number, which may be written as text, or `default` when
     /// it's missing.
     pub fn number_or(&self, key: &str, default: f64) -> Result<f64> {
         match self.get(key) {

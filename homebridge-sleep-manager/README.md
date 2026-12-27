@@ -6,7 +6,7 @@ Custom Homebridge plugin for sleep-manager. Requires Homebridge ≥ 2.0.
 
 - **On/Off switch**: turns sleeper on (Wake-on-LAN) or off (suspend)
 - **StatusFault**: shows a warning icon in Apple Home when a wake attempt fails (state = `FAILED`)
-- **Polling**: calls `GET /waker/status` every 30s (configurable); no live probe to sleeper
+- **Polling**: calls `GET /waker/status` every 30s (configurable), no live probe to sleeper
 
 ## State → HomeKit mapping
 

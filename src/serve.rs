@@ -58,7 +58,7 @@ fn unix_time() -> f64 {
     since.unwrap_or_default().as_secs_f64()
 }
 
-/// Every address, IPv4 and IPv6; IPv4 alone where IPv6 is disabled.
+/// Every address, IPv4 and IPv6, or IPv4 alone where IPv6 is disabled.
 fn listen(port: u16) -> io::Result<TcpListener> {
     let listener = TcpListener::bind((Ipv6Addr::UNSPECIFIED, port)).or_else(|e| {
         if e.kind() == io::ErrorKind::AddrInUse {

@@ -1,15 +1,15 @@
 # Sleep Manager
 
-Sleep Manager controls sleep/wake cycles between two machines on the same LAN. A **waker** sends Wake-on-LAN packets; a **sleeper** suspends itself on demand. Both run the same service, a single binary; the active role is inferred from the hostname matching `waker.name` or `sleeper.name` in config.
+Sleep Manager controls sleep/wake cycles between two machines on the same LAN. A **waker** sends Wake-on-LAN packets, and a **sleeper** suspends itself on demand. Both run the same service, a single binary. The active role is inferred from the hostname matching `waker.name` or `sleeper.name` in config.
 
 ## Requirements
 
-- Two Debian machines (12 or 13; amd64, armhf or arm64) on the same LAN
+- Two Debian machines (12 or 13, on amd64, armhf or arm64) on the same LAN
 - Wake-on-LAN capable NIC on the sleeper
 
 ## Install (Debian)
 
-Add the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo) and install; `apt upgrade` picks up new releases:
+Add the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo) and install. `apt upgrade` picks up new releases:
 
 ```bash
 sudo curl -fsSLo /etc/apt/keyrings/honkeandpastrami.pgp https://honkeandpastrami.github.io/debian-repo/honkeandpastrami.pgp

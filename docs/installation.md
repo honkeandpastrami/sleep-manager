@@ -8,7 +8,7 @@
 
 ## Debian Package Installation
 
-Add the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo) and install; `apt upgrade` picks up new releases:
+Add the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo) and install. `apt upgrade` picks up new releases:
 
 ```bash
 sudo curl -fsSLo /etc/apt/keyrings/honkeandpastrami.pgp https://honkeandpastrami.github.io/debian-repo/honkeandpastrami.pgp

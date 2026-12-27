@@ -5,7 +5,7 @@
 #   packaging/tag-release VERSION
 #
 # The release workflow runs it in each job, so every build reads the release
-# version from the tag (packaging/version); only the last job pushes it.
+# version from the tag (packaging/version). Only the last job pushes it.
 
 set -eu
 

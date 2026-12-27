@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use clap::Parser;
 
 /// This build's version. Releases set `SLEEP_MANAGER_VERSION` from the release
-/// tag (packaging/version); other builds report Cargo.toml's 0.0.0.
+/// tag (packaging/version). Other builds report Cargo.toml's 0.0.0.
 pub const VERSION: &str = match option_env!("SLEEP_MANAGER_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),

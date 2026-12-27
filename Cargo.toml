@@ -36,7 +36,7 @@ license-file = ["LICENSE", "0"]
 section = "admin"
 priority = "optional"
 revision = ""
-# avahi-daemon announces this machine as <hostname>.local; libnss-mdns lets
+# avahi-daemon announces this machine as <hostname>.local, and libnss-mdns lets
 # programs look such names up.
 depends = ["libc6 (>= 2.36)", "avahi-daemon", "etherwake", "libnss-mdns", "sudo", "systemd"]
 # To turn on Wake-on-LAN by hand (docs/installation.md).

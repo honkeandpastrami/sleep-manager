@@ -1,6 +1,6 @@
 //! The HTTP API, apart from the HTTP server: a request in, a reply out.
 //!
-//! Its answers are the Python version's, byte for byte; `tests/fixtures/api.json`
+//! Its answers are the Python version's, byte for byte. `tests/fixtures/api.json`
 //! holds the recordings. That includes the odd ones: a wrong method is a 500,
 //! and HEAD does what GET does.
 
@@ -236,7 +236,7 @@ fn html(body: &str, allow: Option<&'static str>) -> Reply {
     }
 }
 
-/// Always a 200; `status` says whether the config and the command this role
+/// Always a 200. `status` says whether the config and the command this role
 /// needs are fine.
 fn health(app: &App, _: &Request) -> Result<Value, Error> {
     let config = &app.config;

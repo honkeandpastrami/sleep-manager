@@ -52,7 +52,7 @@ curl -H "X-API-Key: your-api-key" http://waker_url:51339/waker/status
 # {"op": "status", "state": "FAILED", "homekit": "failed"}
 ```
 
-**FAILED state:** A wake attempt timed out. Issue a new `/waker/wake` to retry; the state will transition back to WAKING.
+**FAILED state:** A wake attempt timed out. Issue a new `/waker/wake` to retry. The state will transition back to WAKING.
 
 **Stuck in WAKING:** The sleeper came up but heartbeats are not reaching the waker. Check network connectivity and verify the sleeper service is running and can reach the waker at `http://waker_url:<port>/waker/heartbeat`.
 

@@ -1,12 +1,12 @@
 #!/bin/sh
 # version: this checkout's version, from its git tags (vX.Y.Z). Nothing in the
-# repo holds a version; builds take it from here (packaging/build-deb).
+# repo holds a version. Builds take it from here (packaging/build-deb).
 #
 #   packaging/version
 #
 # On a release tag: X.Y.Z. After one: X.Y.Z-dev.N+g<commit>, N commits later.
 # With no tag: 0.0.0-dev+g<commit>. Uncommitted changes to tracked files add
-# ".dirty" (as `git describe --dirty`); untracked files, such as build caches,
+# ".dirty" (as `git describe --dirty`). Untracked files, such as build caches,
 # don't.
 
 set -eu

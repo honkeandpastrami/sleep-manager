@@ -95,7 +95,7 @@ curl -H "X-API-Key: your-api-key" http://waker_url:51339/waker/status
 }
 ```
 
-- `state`: `OFF`, `WAKING`, `ON` or `FAILED`; see [state machine](../operations.md#state-machine).
+- `state`: `OFF`, `WAKING`, `ON` or `FAILED` (see [state machine](../operations.md#state-machine)).
 - `homekit`: `on` for `ON` and `WAKING`, `off` for `OFF`, `failed` for `FAILED`.
 - `config_compatible`: whether the last heartbeat's config checksum matched the waker's, or `null` before the first heartbeat.
 

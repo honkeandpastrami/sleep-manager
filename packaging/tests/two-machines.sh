@@ -5,9 +5,9 @@
 #   packaging/tests/two-machines.sh DEB bookworm|trixie
 #
 # Checks that the machines find each other over mDNS, since their configured
-# domain resolves nowhere; that a Rust and a Python machine work together; that
-# the upgrade takes port 51339 over from nginx and keeps the config; and that
-# going back to the Python version works. For an amd64 package; needs docker.
+# domain resolves nowhere, that a Rust and a Python machine work together, that
+# the upgrade takes port 51339 over from nginx and keeps the config, and that
+# going back to the Python version works. For an amd64 package. Needs docker.
 
 set -euo pipefail
 

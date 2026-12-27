@@ -6,7 +6,7 @@ Sleep Manager loads configuration from TOML. The default path is:
 
 You can override this path with `--config` or the `SLEEP_MANAGER_CONFIG_PATH`
 environment variable.
-Both machines can use the same config content; the active role is derived from the
+Both machines can use the same config content. The active role is derived from the
 machine hostname matching `waker.name` or `sleeper.name`.
 Shared settings live under `[common]`. Only the APIs for the detected role are exposed.
 Sleeper machines need `[common]` + `[sleeper]`.

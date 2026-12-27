@@ -42,9 +42,9 @@ curl -H "X-API-Key: your-api-key" http://waker_url:51339/waker/suspend
 
 The waker maintains a state machine with four states:
 
-- `OFF` — sleeper is not running; no heartbeat received.
-- `WAKING` — a wake command was sent; waiting for heartbeat confirmation.
-- `ON` — sleeper is running; heartbeats are arriving.
+- `OFF` — sleeper is not running, no heartbeat received.
+- `WAKING` — a wake command was sent, waiting for heartbeat confirmation.
+- `ON` — sleeper is running, heartbeats are arriving.
 - `FAILED` — a wake attempt timed out (no heartbeat within `wake_timeout` seconds).
 
 State transitions:
