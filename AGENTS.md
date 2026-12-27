@@ -1,6 +1,17 @@
 # Sleep Manager Agent Notes
 
-Two-machine sleep/wake control over HTTP on a trusted LAN: the **waker** is always on, the **sleeper** can be suspended. Both run the same Rust binary and can share one config file. The hostname picks the role. [docs/development.md](docs/development.md) has the layout and commands, [docs/configuration.md](docs/configuration.md) the settings, and [docs/operations.md](docs/operations.md) the state machine and heartbeats.
+One Rust binary for both machines, plus a JavaScript Homebridge plugin in the same package. [README.md](README.md) has the settings and [docs/api.md](docs/api.md) the API.
+
+## Commands
+
+```bash
+just check                      # format, lints, licenses, shell scripts, tests
+just deb amd64                  # build a package: amd64, armhf or arm64
+just deb-smoke armhf bookworm   # build one, install and run it in a Debian container
+just two-machines trixie        # upgrade a waker and a sleeper from 2.5.7 in containers
+```
+
+Needs `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for armhf and arm64.
 
 ## Hard rules
 
@@ -28,6 +39,12 @@ Two-machine sleep/wake control over HTTP on a trusted LAN: the **waker** is alwa
 - Pin every action to a full commit hash with the version in a comment.
 - Logic lives in `just` recipes and `packaging/` scripts that run the same locally, and workflows call them. The `justfile` runs shellcheck on them.
 - CI keeps the `.deb` packages it builds, so a pull request can be tried on real machines.
+
+## Docs
+
+- Crisp: information, not narrative. Write for the reader, not for completeness.
+- Say each thing once and link to it. Don't add a file when a section will do.
+- No semicolons in prose or comments.
 
 ## Commit messages and release notes
 

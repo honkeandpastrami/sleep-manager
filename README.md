@@ -1,15 +1,10 @@
 # Sleep Manager
 
-Sleep Manager controls sleep/wake cycles between two machines on the same LAN. A **waker** sends Wake-on-LAN packets, and a **sleeper** suspends itself on demand. Both run the same service, a single binary. The active role is inferred from the hostname matching `waker.name` or `sleeper.name` in config.
+Puts a machine to sleep and wakes it over HTTP. The always-on **waker** sends Wake-on-LAN packets, and the **sleeper** suspends itself. Works with Apple Home through [Homebridge](homebridge-sleep-manager/README.md).
 
-## Requirements
+## Install
 
-- Two Debian machines (12 or 13, on amd64, armhf or arm64) on the same LAN
-- Wake-on-LAN capable NIC on the sleeper
-
-## Install (Debian)
-
-Add the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo) and install. `apt upgrade` picks up new releases:
+On both machines, Debian 12 or 13 (amd64, armhf, arm64), from the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo):
 
 ```bash
 sudo curl -fsSLo /etc/apt/keyrings/honkeandpastrami.pgp https://honkeandpastrami.github.io/debian-repo/honkeandpastrami.pgp
@@ -18,14 +13,53 @@ printf 'Types: deb\nURIs: https://honkeandpastrami.github.io/debian-repo\nSuites
 sudo apt update && sudo apt install sleep-manager
 ```
 
-## Documentation
+On the sleeper, enable Wake-on-LAN in the BIOS and on the network card:
 
-Full installation, configuration, operations, troubleshooting, and API docs: [`docs/`](docs/README.md)
+```bash
+nmcli connection modify <connection> 802-3-ethernet.wake-on-lan magic   # with NetworkManager
+sudo ethtool -s <interface> wol g                                       # without, until the next boot
+```
 
-## HomeKit Integration
+## Configure
 
-See [`homebridge-sleep-manager/`](homebridge-sleep-manager/README.md) for the custom Homebridge plugin (Homebridge ≥ 2.0).
+Edit `/etc/sleep-manager/sleep-manager-config.toml`, then `sudo systemctl restart sleep-manager`. Use the same file on both machines: each one finds its role by its hostname.
 
-## License
+| Key | Meaning |
+|---|---|
+| **`[common]`** | |
+| `api_key` | Shared secret for the API |
+| `domain` | The machines call each other `name.domain`, or `name.local` (mDNS) if that doesn't resolve |
+| `port` | HTTP port, normally `51339` |
+| `default_request_timeout` | Seconds the waker waits for the sleeper to answer |
+| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 60) |
+| `heartbeat_miss_threshold` | Missed heartbeats before the sleeper counts as off (default 3) |
+| `wake_timeout` | Seconds to wait for a heartbeat after a wake (default 120) |
+| **`[waker]`** | |
+| `name` | The waker's hostname |
+| `wol_exec` | Path to `etherwake` |
+| **`[sleeper]`** | |
+| `name` | The sleeper's hostname |
+| `mac_address` | Where to send the Wake-on-LAN packet |
+| `systemctl_command` | Path to `systemctl` |
+| `suspend_verb`, `status_verb` | `systemctl` commands that suspend and report status |
 
-BSD 2-clause — see LICENSE.
+There is no TLS, so keep it on a trusted LAN.
+
+## Troubleshoot
+
+```bash
+journalctl -u sleep-manager -f            # logs
+curl http://localhost:51339/health        # config and role problems
+getent hosts sleeper.local                # does mDNS find the other machine?
+sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
+```
+
+- **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker. Check its log.
+- **`config_compatible` is `false`:** the two config files differ.
+
+## More
+
+- [API](docs/api.md)
+- [Development](AGENTS.md)
+
+BSD 2-clause license, see [LICENSE](LICENSE).

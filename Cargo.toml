@@ -39,7 +39,7 @@ revision = ""
 # avahi-daemon announces this machine as <hostname>.local, and libnss-mdns lets
 # programs look such names up.
 depends = ["libc6 (>= 2.36)", "avahi-daemon", "etherwake", "libnss-mdns", "sudo", "systemd"]
-# To turn on Wake-on-LAN by hand (docs/installation.md).
+# To turn on Wake-on-LAN by hand (README.md).
 recommends = ["ethtool"]
 suggests = ["homebridge"]
 extended-description = """\
