@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # two-machines.sh: a waker and a sleeper, as two containers that run systemd
-# and Avahi, upgraded one at a time from the last Python version.
+# and Avahi, upgraded from the last Python version.
 #
 #   packaging/tests/two-machines.sh DEB bookworm|trixie
 #
 # Checks that the machines find each other over mDNS, since their configured
-# domain resolves nowhere, that a Rust and a Python machine work together, that
-# the upgrade takes port 51339 over from nginx and keeps the config, and that
+# domain resolves nowhere, that they sign their requests, that the upgrade takes port 51339 over from nginx and keeps the config, and that
 # going back to the Python version works. For an amd64 package. Needs docker.
 
 set -euo pipefail
@@ -106,8 +105,9 @@ on='"config_compatible":true,"homekit":"on","op":"status","state":"ON"'
 expect "$waker" /health '"role":"waker"'
 expect "$sleeper" /health '"role":"sleeper"'
 
-echo "--- the sleeper is upgraded, the waker still runs Python"
+echo "--- both are upgraded"
 install "$sleeper" new
+install "$waker" new
 docker exec "$sleeper" sh -euc '
     grep -q "^ExecStart=/usr/bin/sleep-manager$" /usr/lib/systemd/system/sleep-manager.service
     test ! -e /etc/nginx/sites-enabled/sleep-manager
@@ -118,20 +118,24 @@ docker exec "$sleeper" sh -euc '
     systemctl is-active nginx sleep-manager
     systemctl is-enabled sleep-manager sleep-manager-delay'
 expect "$waker" /waker/status "$on"
-
-echo "--- both are upgraded"
-install "$waker" new
-expect "$waker" /waker/status "$on"
 expect "$waker" /waker/suspend '"url":"http://sleeper.local:51339/sleeper/suspend"'
 expect "$waker" /waker/status '"state":"OFF"'
 expect "$waker" /waker/wake '"returncode":0'
 expect "$waker" /waker/status "$on"
 
-echo "--- the sleeper goes back to Python"
-install "$sleeper" old
-docker exec "$sleeper" sh -euc '
-    [ -e /proc/net/if_inet6 ] || sed -i "/\[::\]/d" /etc/nginx/sites-available/sleep-manager
-    systemctl reload-or-restart nginx'
+echo "--- the API key alone doesn't work from another machine"
+answer=$(docker exec "$sleeper" curl -sS -m 20 -H "X-API-Key: test-key" "http://waker.local:51339/waker/status")
+[[ $answer == *"must be signed"* ]] || { echo "expected a refusal, got $answer" >&2; exit 1; }
+
+echo "--- both go back to Python"
+for machine in "$sleeper" "$waker"; do
+    install "$machine" old
+    docker exec "$machine" sh -euc '
+        [ -e /proc/net/if_inet6 ] || sed -i "/\[::\]/d" /etc/nginx/sites-available/sleep-manager
+        systemctl reload-or-restart nginx
+        cmp /work/config.toml /etc/sleep-manager/sleep-manager-config.toml'
+done
+# Not whether they find each other: the Python version does not try .local.
+expect "$waker" /health '"role":"waker"'
 expect "$sleeper" /health '"role":"sleeper"'
-docker exec "$sleeper" cmp /work/config.toml /etc/sleep-manager/sleep-manager-config.toml
 echo "two-machines: ok"

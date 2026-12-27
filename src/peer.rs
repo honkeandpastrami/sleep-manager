@@ -1,10 +1,12 @@
 //! HTTP to the other machine.
 
 use std::net::ToSocketAddrs;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use ureq::http::Response;
 use ureq::{Agent, Body, ResponseExt};
+
+use crate::auth;
 
 /// The other machine, by its name in the config.
 pub struct Peer {
@@ -35,17 +37,27 @@ pub enum Failure {
 impl Peer {
     pub fn get(&self, path: &str) -> Result<Answer, Failure> {
         let request = self.agent().get(self.url(path)?);
-        answer(request.header("X-API-Key", &self.api_key).call())
+        answer(
+            request
+                .header(auth::HEADER, self.sign("GET", path, ""))
+                .call(),
+        )
     }
 
     pub fn post(&self, path: &str, json: &str) -> Result<Answer, Failure> {
         let request = self.agent().post(self.url(path)?);
         answer(
             request
-                .header("X-API-Key", &self.api_key)
+                .header(auth::HEADER, self.sign("POST", path, json))
                 .header("Content-Type", "application/json")
                 .send(json),
         )
+    }
+
+    fn sign(&self, method: &str, path: &str, body: &str) -> String {
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        let now = now.unwrap_or_default().as_secs();
+        auth::sign(&self.api_key, now, method, path, body.as_bytes())
     }
 
     fn agent(&self) -> Agent {

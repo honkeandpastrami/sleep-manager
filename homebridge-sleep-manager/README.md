@@ -23,6 +23,8 @@ Add to `accessories` in Homebridge's `config.json`:
 }
 ```
 
+`api_key` is `common.api_key` from the sleep-manager config. The plugin signs requests with it, so this machine's clock must be right.
+
 Optional:
 
 - `poll_interval`: seconds between status checks (default 30).

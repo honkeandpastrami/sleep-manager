@@ -25,7 +25,7 @@ Edit `/etc/sleep-manager/sleep-manager-config.toml`, then `sudo systemctl restar
 | Key | Meaning |
 |---|---|
 | **`[common]`** | |
-| `api_key` | Shared secret for the API |
+| `api_key` | Secret that signs requests between the machines. Create one with `openssl rand -hex 32` |
 | `domain` | The machines call each other `name.domain`, or `name.local` (mDNS) if that doesn't resolve |
 | `port` | HTTP port, normally `51339` |
 | `default_request_timeout` | Seconds the waker waits for the sleeper to answer |
@@ -41,7 +41,11 @@ Edit `/etc/sleep-manager/sleep-manager-config.toml`, then `sudo systemctl restar
 | `systemctl_command` | Path to `systemctl` |
 | `suspend_verb`, `status_verb` | `systemctl` commands that suspend and report status |
 
-There is no TLS, so keep it on a trusted LAN.
+Requests between the machines are signed but not encrypted, so keep them on a trusted LAN. Both clocks must be right to within a minute, which NTP takes care of.
+
+## Upgrade from 2.x
+
+Upgrade both machines, and restart Homebridge. A 3.x machine doesn't work with a 2.x one. Scripts that call the API from other machines have to [sign their requests](api.md#signatures).
 
 ## Troubleshoot
 
@@ -52,5 +56,5 @@ getent hosts sleeper.local                # does mDNS find the other machine?
 sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
 ```
 
-- **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker. Check its log.
+- **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker, or the waker refuses them. Check both logs.
 - **`config_compatible` is `false`:** the two config files differ.

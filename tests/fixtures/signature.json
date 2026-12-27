@@ -1,0 +1,9 @@
+{
+  "api_key": "test-key",
+  "timestamp": 1766822400,
+  "id": "00112233445566778899aabbccddeeff",
+  "method": "POST",
+  "path": "/waker/heartbeat",
+  "body": "{\"checksum\":\"0123456789abcdef\"}",
+  "header": "v1:1766822400:00112233445566778899aabbccddeeff:86cb55e1a04a960442a3c5cd7c1655aad26d364663bc0018293a17bad6576bb2"
+}

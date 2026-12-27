@@ -19,6 +19,9 @@ pub const DEFAULT_PATH: &str = "/etc/sleep-manager/sleep-manager-config.toml";
 /// The port when `common.port` is missing.
 pub const DEFAULT_PORT: u16 = 51339;
 
+/// The API key in the packaged configuration file.
+const EXAMPLE_API_KEY: &str = "your-secure-api-key-here";
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Config {
     pub common: Section,
@@ -52,6 +55,13 @@ impl Config {
         });
         let hash = Sha256::digest(pyjson::spaced(&all));
         hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// Whether signatures made with the API key could give it away: a short
+    /// one can be found by trial, and the packaged example is public.
+    pub fn weak_api_key(&self) -> bool {
+        let key = self.common.text("api_key").unwrap_or_default();
+        key.len() < 16 || key == EXAMPLE_API_KEY
     }
 
     /// The port to listen on.

@@ -13,6 +13,7 @@ check:
     packaging/tests/release-version.sh
     ! grep -rn --include='*.rs' 'mod tests {' src
     cargo test --locked
+    node --test tests/plugin.test.js
 
 # Build the Debian package for one architecture (amd64, armhf or arm64).
 deb arch:

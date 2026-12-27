@@ -50,6 +50,10 @@ fn send(waker: &Peer, checksum: &str) {
             return;
         }
     };
+    if answer.status == 401 {
+        tracing::error!("the waker refused the heartbeat: its log says why");
+        return;
+    }
     let reply: Value = serde_json::from_str(&answer.text).unwrap_or_default();
     if reply["config_compatible"] == false {
         let theirs = &reply["waker_checksum"];

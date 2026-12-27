@@ -71,3 +71,13 @@ fn a_missing_key_is_named() {
     let config = Config::default();
     assert_eq!(config.waker.text("name"), Err(MissingKey("name")));
 }
+
+#[test]
+fn weak_api_keys() {
+    let packaged = include_str!("../../packaging/sleep-manager-config.toml");
+    assert!(Config::parse(packaged).unwrap().weak_api_key());
+    assert!(Config::default().weak_api_key());
+    let with = |key: &str| Config::parse(&format!("[common]\napi_key = \"{key}\"")).unwrap();
+    assert!(with("test-key").weak_api_key());
+    assert!(!with(&"0123456789abcdef".repeat(4)).weak_api_key());
+}

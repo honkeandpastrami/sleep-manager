@@ -2,7 +2,8 @@
 //!
 //! Its answers are the Python version's, byte for byte. `tests/fixtures/api.json`
 //! holds the recordings. That includes the odd ones: a wrong method is a 500,
-//! and HEAD does what GET does.
+//! and HEAD does what GET does. Only authentication changed: a request from
+//! another machine must be signed (`auth.rs`).
 
 mod sleeper;
 mod waker;
@@ -13,6 +14,7 @@ use std::time::Duration;
 use anyhow::Result;
 use serde_json::{Value, json};
 
+use crate::auth::Verifier;
 use crate::commands::{Commands, redact};
 use crate::config::{Config, MissingKey, Section, as_number};
 use crate::host::{self, Names, Role};
@@ -34,12 +36,16 @@ pub struct App {
     checksum: String,
     system: System,
     sleeper: Mutex<Sleeper>,
+    verifier: Verifier,
 }
 
 pub struct Request<'a> {
     pub method: &'a str,
     pub path: &'a str,
+    /// Whether it comes from this machine, over the loopback interface.
+    pub local: bool,
     pub api_key: Option<&'a str>,
+    pub signature: Option<&'a str>,
     pub content_type: Option<&'a str>,
     pub body: &'a [u8],
 }
@@ -56,7 +62,7 @@ const HTML: &str = "text/html; charset=utf-8";
 
 enum Error {
     NotFound,
-    Unauthorized,
+    Unauthorized(&'static str),
     MissingConfig(&'static str),
     Command {
         message: &'static str,
@@ -93,6 +99,7 @@ impl App {
             config,
             system,
             sleeper: Mutex::new(Sleeper::new(settings)),
+            verifier: Verifier::default(),
         })
     }
 
@@ -150,15 +157,40 @@ impl App {
             ("GET" | "HEAD", false) | ("POST", true) => {}
             _ => return Err(Error::Unexpected("method not allowed")),
         }
-        if !public && !self.authorized(request) {
-            return Err(Error::Unauthorized);
+        if !public {
+            self.authorize(request)?;
         }
         Ok(json_reply(200, &handler(self, request)?))
     }
 
-    fn authorized(&self, request: &Request) -> bool {
-        let expected = self.config.common.get("api_key").and_then(Value::as_str);
-        expected.is_some_and(|key| !key.is_empty() && request.api_key == Some(key))
+    /// A signature, or the API key itself when it doesn't cross the network.
+    fn authorize(&self, request: &Request) -> Result<(), Error> {
+        let key = self.config.common.get("api_key").and_then(Value::as_str);
+        let key = key.filter(|key| !key.is_empty());
+        if let Some(signature) = request.signature {
+            let key = key.ok_or(Error::Unauthorized("Invalid signature"))?;
+            let Request {
+                method, path, body, ..
+            } = request;
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let now = (self.system.now)() as u64;
+            return self
+                .verifier
+                .check(key, signature, now, method, path, body)
+                .map_err(|reason| {
+                    tracing::warn!("refused {path}: {reason}");
+                    Error::Unauthorized("Invalid signature")
+                });
+        }
+        if !request.local {
+            return Err(Error::Unauthorized(
+                "Requests from other machines must be signed",
+            ));
+        }
+        if key.is_none() || request.api_key != key {
+            return Err(Error::Unauthorized("Invalid or missing API key"));
+        }
+        Ok(())
     }
 
     /// The state is replaced in single steps, so a panic elsewhere can't
@@ -176,12 +208,9 @@ impl Error {
                 let error = json!({"type": "NotFound", "message": message});
                 return json_reply(404, &json!({"error": error}));
             }
-            Self::Unauthorized => (
-                401,
-                "SleepManagerError",
-                "Invalid or missing API key".to_owned(),
-                json!({}),
-            ),
+            Self::Unauthorized(message) => {
+                (401, "SleepManagerError", message.to_owned(), json!({}))
+            }
             Self::MissingConfig(key) => (
                 500,
                 "ConfigurationError",

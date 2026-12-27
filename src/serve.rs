@@ -1,6 +1,6 @@
 //! The long-running service: the HTTP server and the periodic work.
 
-use std::net::{Ipv4Addr, Ipv6Addr, TcpListener};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -9,12 +9,13 @@ use std::{io, thread};
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::api::{self, App, System};
+use crate::auth;
 use crate::commands::Commands;
 use crate::config::Config;
 use crate::heartbeat;
@@ -34,6 +35,9 @@ pub fn run(config: &Path) -> Result<()> {
             now: Box::new(unix_time),
         },
     )?);
+    if app.config.weak_api_key() {
+        tracing::warn!("common.api_key is easy to guess, set a long random one");
+    }
     let port = app.config.port()?;
     let listener = listen(port).with_context(|| format!("cannot listen on port {port}"))?;
     tracing::info!(
@@ -90,6 +94,7 @@ async fn serve(listener: TcpListener, app: Arc<App>) -> Result<()> {
         tracing::info!("shutting down");
     };
     let router = Router::new().fallback(handle).with_state(app);
+    let router = router.into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(tokio::net::TcpListener::from_std(listener)?, router)
         .with_graceful_shutdown(stop)
         .await
@@ -98,7 +103,11 @@ async fn serve(listener: TcpListener, app: Arc<App>) -> Result<()> {
 
 /// Hands the request to the API on a thread of its own, because it can take
 /// seconds.
-async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
+async fn handle(
+    State(app): State<Arc<App>>,
+    ConnectInfo(client): ConnectInfo<SocketAddr>,
+    request: Request,
+) -> Response {
     let (head, body) = request.into_parts();
     let Ok(body) = axum::body::to_bytes(body, MAX_BODY).await else {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
@@ -108,7 +117,10 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         app.handle(&api::Request {
             method: head.method.as_str(),
             path: head.uri.path(),
+            // IPv4 clients have addresses like ::ffff:127.0.0.1 here.
+            local: client.ip().to_canonical().is_loopback(),
             api_key: text("x-api-key"),
+            signature: text(auth::HEADER),
             content_type: text("content-type"),
             body: &body,
         })

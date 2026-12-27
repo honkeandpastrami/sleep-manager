@@ -16,11 +16,12 @@ fn upstream(answer: Value) -> u16 {
             let mut stream = stream.unwrap();
             let mut lines = BufReader::new(&stream).lines().map_while(Result::ok);
             let first = lines.next().unwrap_or_default();
-            assert!(
-                lines
-                    .take_while(|l| !l.is_empty())
-                    .any(|l| { l.eq_ignore_ascii_case("x-api-key: test-key") })
-            );
+            let headers: Vec<String> = lines
+                .take_while(|l| !l.is_empty())
+                .map(|l| l.to_lowercase())
+                .collect();
+            assert!(headers.iter().any(|h| h.starts_with("x-signature: v1:")));
+            assert!(!headers.iter().any(|h| h.contains("test-key")));
             let (status, body, location) = if first.contains(" /elsewhere ") {
                 (json!(200), "{\"moved\": true}", None)
             } else {
@@ -87,7 +88,9 @@ fn replay(scenario: &Value) {
         let reply = app.handle(&Request {
             method,
             path: step["path"].as_str().unwrap(),
+            local: true,
             api_key: header("x-api-key"),
+            signature: None,
             content_type: header("content-type"),
             body: step["body"].as_str().unwrap_or_default().as_bytes(),
         });
@@ -116,4 +119,49 @@ fn answers_match_the_python_version() {
             scope.spawn(|| replay(scenario));
         }
     });
+}
+
+#[test]
+fn other_machines_must_sign() {
+    const KEY: &str = "test-key";
+    const NOW: u64 = 1_000_000;
+    let config = "[common]\napi_key = \"test-key\"\n[waker]\nname = \"waker\"";
+    let app = App::new(
+        Config::parse(config).unwrap(),
+        System {
+            commands: Commands::new("".into()),
+            names: Box::new(|| Names {
+                hostname: "waker".into(),
+                fqdn: "waker.example.com".into(),
+            }),
+            now: Box::new(|| 1_000_000.9),
+        },
+    )
+    .unwrap();
+    let ask = |path, local, api_key, signature: Option<&str>| {
+        let request = Request {
+            method: "GET",
+            path,
+            local,
+            api_key,
+            signature,
+            content_type: None,
+            body: b"",
+        };
+        app.handle(&request).status
+    };
+    let status = "/waker/status";
+    let sign = |key, path| crate::auth::sign(key, NOW, "GET", path, b"");
+
+    assert_eq!(ask("/health", false, None, None), 200);
+    assert_eq!(ask(status, true, Some(KEY), None), 200);
+    assert_eq!(ask(status, false, Some(KEY), None), 401);
+    assert_eq!(ask(status, false, None, None), 401);
+    let signed = sign(KEY, status);
+    assert_eq!(ask(status, false, None, Some(&signed)), 200);
+    assert_eq!(ask(status, false, None, Some(&signed)), 401);
+    assert_eq!(ask(status, false, None, Some(&sign("other", status))), 401);
+    assert_eq!(ask(status, false, None, Some(&sign(KEY, "/other"))), 401);
+    // A bad signature isn't saved by the right key.
+    assert_eq!(ask(status, true, Some(KEY), Some("v1")), 401);
 }

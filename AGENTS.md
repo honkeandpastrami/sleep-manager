@@ -11,14 +11,14 @@ just deb-smoke armhf bookworm   # build one, install and run it in a Debian cont
 just two-machines trixie        # upgrade a waker and a sleeper from 2.5.7 in containers
 ```
 
-Needs `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for armhf and arm64.
+Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for armhf and arm64.
 
 ## Hard rules
 
-- The API and the config file are contracts: the Homebridge plugin, scripts and config files in use depend on them. `tests/fixtures/` holds requests and answers recorded from the last Python version, 2.5.7. Change a fixture only for an intended API change.
+- The API and the config file are contracts: the Homebridge plugin, scripts and config files in use depend on them. `tests/fixtures/` holds requests and answers recorded from the last Python version, 2.5.7. Change a fixture only for an intended API change. `signature.json` is an example that the service and the plugin are both tested with.
 - The config checksum hashes JSON exactly as Python writes it (`src/pyjson.rs`). Two machines with the same settings must get the same checksum, whatever their versions.
-- All endpoints require `X-API-Key` matching `common.api_key`, except `GET /` and `GET /health`.
-- Never log `api_key`, the `X-API-Key` header, full request headers or the full config. Redact MAC addresses in logs.
+- All endpoints except `GET /` and `GET /health` require a signature made with `common.api_key` ([docs/api.md](docs/api.md#signatures)), or the key itself from localhost. Never send the key to another machine.
+- Never log `api_key`, the `X-API-Key` and `X-Signature` headers, full request headers or the full config. Redact MAC addresses in logs.
 - Return generic error messages to clients and log the detail.
 - No real hostnames, domains or people's names in code, tests, fixtures or docs.
 - Keep the binary linked against glibc, not static musl: static binaries can't use `libnss-mdns`, so `.local` names wouldn't resolve.

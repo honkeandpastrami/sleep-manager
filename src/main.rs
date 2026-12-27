@@ -1,4 +1,5 @@
 mod api;
+mod auth;
 mod commands;
 mod config;
 mod heartbeat;
