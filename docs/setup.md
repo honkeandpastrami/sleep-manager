@@ -59,6 +59,6 @@ sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
 ```
 
 - **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker, or the waker refuses them. Check both logs.
-- **`curl` gets a 401 "Requests from other machines must be signed":** `X-API-Key` works only through `localhost`. Run `curl` on the machine itself (`ssh waker curl ... http://localhost:51339/...`), or [sign the request](api.md#signatures). The machine's own hostname or LAN address doesn't count as `localhost`.
+- **`curl` gets a 401 "Requests from other machines must be signed":** `X-API-Key` works only through `localhost`. Run `curl` on the machine itself (`ssh waker curl ... http://localhost:51339/...`), or [sign the request](api.md#signatures). Its own LAN address doesn't count as `localhost`.
 - **401 "Invalid signature":** the `api_key`s differ, or the clocks are more than 60 seconds apart. The log of the machine that refused says which. Check the clock with `timedatectl`.
 - **`config_compatible` is `false`:** the two config files differ.
