@@ -1,6 +1,6 @@
 # Sleep Manager Agent Notes
 
-One Rust binary for both machines, plus a JavaScript Homebridge plugin in the same package. [README.md](README.md) has the settings and [docs/api.md](docs/api.md) the API.
+One Rust binary for both machines, plus a JavaScript Homebridge plugin in the same package. [docs/setup.md](docs/setup.md) has the settings and [docs/api.md](docs/api.md) the API.
 
 ## Commands
 
@@ -43,6 +43,7 @@ Needs `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The l
 ## Docs
 
 - Crisp: information, not narrative. Write for the reader, not for completeness.
+- The README only says what this is and links to the rest. Anything actionable goes in `docs/`.
 - Say each thing once and link to it. Don't add a file when a section will do.
 - No semicolons in prose or comments.
 
