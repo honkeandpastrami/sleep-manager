@@ -1,0 +1,35 @@
+#!/bin/sh
+set -e
+
+# 2.x served port 51339 through nginx. The service opens it itself now.
+dpkg-maintscript-helper rm_conffile /etc/nginx/sites-available/sleep-manager 3.0.0~ sleep-manager -- "$@"
+if [ -L /etc/nginx/sites-enabled/sleep-manager ]; then
+    rm -f /etc/nginx/sites-enabled/sleep-manager
+    if systemctl is-active --quiet nginx; then
+        systemctl reload nginx || true
+        # The reload returns before nginx lets go of the port.
+        sleep 2
+    fi
+fi
+
+if ! id sleep-manager > /dev/null 2>&1; then
+    useradd --system --user-group --shell /bin/false --home-dir /usr/lib/sleep-manager sleep-manager
+fi
+
+# The config holds the API key.
+if [ -f /etc/sleep-manager/sleep-manager-config.toml ]; then
+    chown root:sleep-manager /etc/sleep-manager/sleep-manager-config.toml
+    chmod 0640 /etc/sleep-manager/sleep-manager-config.toml
+fi
+
+# The Homebridge plugin, where Homebridge's own package is installed.
+plugin=/usr/lib/sleep-manager/homebridge-sleep-manager
+storage=/var/lib/homebridge
+bin=/opt/homebridge/bin
+if [ -x $bin/homebridge ] && [ -x $bin/npm ] && [ -x $bin/node ]; then
+    echo "Installing homebridge-sleep-manager..."
+    PATH="$bin:$PATH" $bin/npm install --prefix $storage $plugin ||
+        echo "WARNING: could not install homebridge-sleep-manager; run: env PATH=$bin:\$PATH npm install --prefix $storage $plugin"
+fi
+
+#DEBHELPER#

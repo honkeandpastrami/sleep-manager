@@ -1,56 +1,51 @@
 # Sleep Manager Agent Notes
 
-## Project overview
+One Rust binary for both machines, plus a JavaScript Homebridge plugin in the same package. [docs/setup.md](docs/setup.md) has the settings and [docs/api.md](docs/api.md) the API.
 
-Two-machine sleep/wake control over HTTP on a trusted LAN. One machine is the **waker** (always on), the other is the **sleeper** (can be suspended). Both run the same Flask app; only one blueprint (`waker_bp` or `sleeper_bp`) is registered per process, determined at startup by role resolution.
+## Commands
 
-## Role resolution
+```bash
+just check                      # format, lints, licenses, shell scripts, tests
+just deb amd64                  # build a package: amd64, armhf or arm64
+just deb-smoke armhf bookworm   # build one, install and run it in a Debian container
+just two-machines trixie        # upgrade a waker and a sleeper from 2.5.7 in containers
+```
 
-Role is determined by matching the current hostname (and FQDN) against `[waker].name` / `[sleeper].name` in the config. A `ConfigurationError` is raised if the hostname matches neither or both. See `__init__.py:_resolve_role`.
+Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for armhf and arm64.
 
-## Configuration
+## Hard rules
 
-- **Format:** TOML, loaded with `tomllib`
-- **Path resolution:** `SLEEP_MANAGER_CONFIG_PATH` env var → `/etc/sleep-manager/sleep-manager-config.toml` → repo example fallback
-- **Sections:** `[common]`, `[waker]`, `[sleeper]` (keys are lowercased at load time)
-- **Required common key:** `api_key`
-- **Optional common keys (have defaults):** `heartbeat_interval` (60s), `wake_timeout` (120s), `heartbeat_miss_threshold` (3)
-- Both machines can share the same config file; role is resolved from the hostname at runtime.
+- The API and the config file are contracts: the Homebridge plugin, scripts and config files in use depend on them. `tests/fixtures/` holds requests and answers recorded from the last Python version, 2.5.7. Change a fixture only for an intended API change. `signature.json` is an example that the service and the plugin are both tested with.
+- The config checksum hashes JSON exactly as Python writes it (`src/pyjson.rs`). Two machines with the same settings must get the same checksum, whatever their versions.
+- All endpoints except `GET /` and `GET /health` require a signature made with `common.api_key` ([docs/api.md](docs/api.md#signatures)), or the key itself from localhost. Never send the key to another machine.
+- Never log `api_key`, the `X-API-Key` and `X-Signature` headers, full request headers or the full config. Redact MAC addresses in logs.
+- Return generic error messages to clients and log the detail.
+- No real hostnames, domains or people's names in code, tests, fixtures or docs.
+- Keep the binary linked against glibc, not static musl: static binaries can't use `libnss-mdns`, so `.local` names wouldn't resolve.
+- `packaging/sleep-manager-config.toml` is a conffile: any change to it makes `apt` ask about the config on every upgrade.
+- The Homebridge plugin must stay at `/usr/lib/sleep-manager/homebridge-sleep-manager`: Homebridge installs link to it.
 
-## State machine (waker role only)
+## Code and tests
 
-`SleeperStateMachine` (`sleep_manager/state_machine.py`) tracks sleeper reachability on the waker:
+- The state machine (`src/state.rs`) never reads a clock. Time is passed in.
+- `cargo fmt`, and clippy with `-D warnings`, clean.
+- Unit tests live in a `tests.rs` beside their module, never inline. Code scanning skips these files.
+- Never skip, ignore or loosen a test to get green. Fix the cause.
+- Run `just check` before every push. Changes under `packaging/`, `Cargo.toml`'s `[package.metadata.deb]` or the workflows also need `just deb-smoke`.
 
-- States: `OFF → WAKING → ON`, `FAILED` if wake times out
-- Transitions: `wake_requested()`, `heartbeat_received()`, `suspend_requested()`, `check_timeouts()`
-- `check_timeouts()` is called every 10s by a daemon thread started in `create_app()`
-- Stored at `app.extensions["state_machine"]`
-- `_time_fn` is injectable for testing (pass `lambda: clock[0]` with a mutable list)
+## CI
 
-## Heartbeat protocol
+- `gate` is the only required check. A new job must be added to its `needs`.
+- Pin every action to a full commit hash with the version in a comment.
+- Logic lives in `just` recipes and `packaging/` scripts that run the same locally, and workflows call them. The `justfile` runs shellcheck on them.
+- CI keeps the `.deb` packages it builds, so a pull request can be tried on real machines.
 
-The sleeper POSTs to `POST /waker/heartbeat` every `heartbeat_interval` seconds via a background thread started by `_start_heartbeat_sender(app)`. After `suspend_requested()`, the waker suppresses incoming heartbeats for `2 × heartbeat_interval` to prevent bounce-back to ON state.
+## Docs
 
-## Authentication
-
-All operational endpoints require `X-API-Key` matching `common.api_key`. Only `GET /` and `GET /health` are unauthenticated.
-
-## Logging safety
-
-- Never log `api_key`, `X-API-Key` header, or full request headers.
-- Redact MAC addresses if they appear in log output.
-- Do not log full config contents or raw exception messages that could reveal secrets or paths.
-- Return generic error messages to clients; log detail server-side only.
-
-## Testing
-
-- Tests use the `make_config` fixture (`tests/conftest.py`), which writes a temp TOML and sets `SLEEP_MANAGER_CONFIG_PATH`. Any new config keys must be added to the template inside `_write_config`.
-- `app.extensions["state_machine"]` is accessible in tests for state inspection/manipulation.
-- Unit tests: `@pytest.mark.unit` in `test_sleeper.py`, `test_waker.py`, and others.
-- Integration tests: `@pytest.mark.integration` in `test_integration.py`.
-- Run all: `uv run tox -e test` | unit only: `uv run pytest -m unit`
-- After changing dependencies in `pyproject.toml`, regenerate `uv.lock` with `uv run tox -e deps` (do not run `uv lock` directly)
-- Coverage threshold: 85%
+- Crisp: information, not narrative. Write for the reader, not for completeness.
+- The README only says what this is and links to the rest. Anything actionable goes in `docs/`.
+- Say each thing once and link to it. Don't add a file when a section will do.
+- No semicolons in prose or comments.
 
 ## Commit messages and release notes
 
@@ -58,11 +53,4 @@ Short and factual. One to two sentences per change. No filler or marketing langu
 
 ## Releases
 
-Every merge to `main` is a release (`.github/workflows/release.yml`). The version lives only in git tags `vX.Y.Z`; nothing in the repo holds it. The merged pull request's label picks the bump: `release:major` → major, `release:minor` or none → minor, `release:patch` → patch; the largest wins. Dependabot's pull requests are always a patch, whatever their labels. Pull requests are squash-merged, so the title becomes the commit subject and the release-notes entry.
-
-## Tooling
-
-- Python 3.11+, uv
-- Lint: Ruff (`tox -e lint`)
-- Type check: Ty (`tox -e typecheck`)
-- Docs: Markdown in `docs/`, read on GitHub; no build step
+Every merge to `main` is a release (`.github/workflows/release.yml`). The version lives only in git tags `vX.Y.Z`, and nothing in the repo holds it. The merged pull request's label picks the bump: `release:major` → major, `release:minor` or none → minor, `release:patch` → patch. The largest wins. Dependabot's pull requests are always a patch, whatever their labels. Pull requests are squash-merged, so the title becomes the commit subject and the release-notes entry.

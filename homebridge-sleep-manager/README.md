@@ -1,53 +1,33 @@
 # homebridge-sleep-manager
 
-Custom Homebridge plugin for sleep-manager. Requires Homebridge ≥ 2.0.
+Shows the sleeper as a switch in Apple Home. Needs Homebridge 2.0 or newer.
 
-## Features
+## Install
 
-- **On/Off switch**: turns sleeper on (Wake-on-LAN) or off (suspend)
-- **StatusFault**: shows a warning icon in Apple Home when a wake attempt fails (state = `FAILED`)
-- **Polling**: calls `GET /waker/status` every 30s (configurable); no live probe to sleeper
-
-## State → HomeKit mapping
-
-| State machine state | Switch.On | StatusFault    |
-|---------------------|-----------|----------------|
-| `ON`                | true      | NO_FAULT       |
-| `WAKING`            | true      | NO_FAULT       |
-| `OFF`               | false     | NO_FAULT       |
-| `FAILED`            | false     | GENERAL_FAULT  |
-
-## Installation
-
-Copy this directory into your Homebridge plugin path, or install locally:
+The sleep-manager package installs the plugin when Homebridge's own Debian package (`/opt/homebridge`) is there. Restart Homebridge afterwards. For other setups:
 
 ```bash
-npm install -g /path/to/homebridge-sleep-manager
+npm install -g /usr/lib/sleep-manager/homebridge-sleep-manager
 ```
 
-## Homebridge config.json
+## Configure
 
-Add to the `accessories` array:
+Add to `accessories` in Homebridge's `config.json`:
 
 ```json
 {
   "accessory": "SleepManagerSwitch",
   "name": "My PC",
-  "waker_url": "http://waker_url:51339",
-  "api_key": "your-secure-api-key-here",
-  "poll_interval": 30
+  "waker_url": "http://waker:51339",
+  "api_key": "your-api-key"
 }
 ```
 
-## API Endpoints Used
+`api_key` is `common.api_key` from the sleep-manager config. The plugin signs requests with it, so this machine needs NTP.
 
-- **Wake**: `GET /waker/wake`
-- **Suspend**: `GET /waker/suspend`
-- **Status**: `GET /waker/status`
+Optional:
 
-## Troubleshooting
+- `poll_interval`: seconds between status checks (default 30).
+- `waker_name`: used in the serial number. Set it when `waker_url` is `localhost`.
 
-```bash
-curl -H "X-API-Key: your-api-key" http://waker_url:51339/waker/status
-# Expected: {"op": "status", "state": "OFF", "homekit": "off"}
-```
+The switch is on while the sleeper wakes or runs. A failed wake turns it off with a fault, and turning it on again retries.

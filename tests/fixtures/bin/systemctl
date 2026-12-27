@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stands in for systemctl: `is-system-running` works, `degraded` fails as
+# systemctl does for any state but running, `suspend` does nothing.
+case $1 in
+    is-system-running) echo running ;;
+    degraded) echo degraded; exit 1 ;;
+esac

@@ -1,0 +1,74 @@
+[package]
+name = "sleep-manager"
+version = "0.0.0"
+edition = "2024"
+description = "Two-machine sleep/wake control over HTTP"
+license = "BSD-2-Clause"
+publish = false
+repository = "https://github.com/honkeandpastrami/sleep-manager"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+dns-lookup = "4.0.2"
+getrandom = "0.4.4"
+hmac = "0.13.0"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+sha2 = "0.11.3"
+tokio = { version = "1.54.2", features = ["rt", "macros", "signal", "net"] }
+toml = "1.2.3"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+ureq = { version = "3.6.0", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# The Debian package (packaging/build-deb). Its version comes from the release
+# tag, not from here (packaging/version).
+[package.metadata.deb]
+maintainer = "sleep-manager maintainers <1747263+hgonzale@users.noreply.github.com>"
+copyright = "2026, Honke & Pastrami"
+license-file = ["LICENSE", "0"]
+section = "admin"
+priority = "optional"
+revision = ""
+# avahi-daemon announces this machine as <hostname>.local, and libnss-mdns lets
+# programs look such names up.
+depends = ["libc6 (>= 2.36)", "avahi-daemon", "etherwake", "libnss-mdns", "sudo", "systemd"]
+# To turn on Wake-on-LAN by hand (docs/setup.md).
+recommends = ["ethtool"]
+suggests = ["homebridge"]
+extended-description = """\
+Suspends a machine and wakes it with Wake-on-LAN packets, on a trusted LAN. \
+Install it on both the machine that sleeps and the one that wakes it."""
+maintainer-scripts = "packaging/debian/"
+assets = [
+    ["target/release/sleep-manager", "usr/bin/", "755"],
+    ["packaging/sleep-manager-config.toml", "etc/sleep-manager/", "644"],
+    ["packaging/sleep-manager.sudoers", "etc/sudoers.d/sleep-manager", "440"],
+    # Put there by packaging/build-deb, with the package's version.
+    ["target/homebridge-sleep-manager/*", "usr/lib/sleep-manager/homebridge-sleep-manager/", "644"],
+]
+conf-files = ["/etc/sleep-manager/sleep-manager-config.toml", "/etc/sudoers.d/sleep-manager"]
+
+[[package.metadata.deb.systemd-units]]
+unit-scripts = "packaging/"
+unit-name = "sleep-manager"
+enable = true
+start = true
+restart-after-upgrade = true
+stop-on-upgrade = false
+
+[[package.metadata.deb.systemd-units]]
+unit-scripts = "packaging/"
+unit-name = "sleep-manager-delay"
+enable = true
+start = false
+restart-after-upgrade = false
+stop-on-upgrade = false

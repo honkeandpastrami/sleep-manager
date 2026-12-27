@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("crypto");
 const http = require("http");
 const https = require("https");
 const { URL } = require("url");
@@ -11,6 +12,15 @@ module.exports = (api) => {
   Characteristic = api.hap.Characteristic;
   api.registerAccessory("SleepManagerSwitch", SleepManagerSwitch);
 };
+
+/** The X-Signature header, as src/auth.rs in sleep-manager describes it. */
+function sign(key, timestamp, id, method, path, body) {
+  const signature = crypto.createHmac("sha256", key)
+    .update(`v1\n${timestamp}\n${id}\n${method}\n${path}\n${body}`)
+    .digest("hex");
+  return `v1:${timestamp}:${id}:${signature}`;
+}
+module.exports.sign = sign;
 
 /**
  * SleepManagerSwitch — Homebridge accessory for sleep-manager.
@@ -24,7 +34,7 @@ module.exports = (api) => {
  * Config keys:
  *   name          - Accessory display name
  *   waker_url     - Base URL of the waker (e.g. "http://waker_url:51339")
- *   api_key       - X-API-Key for authentication
+ *   api_key       - common.api_key from the sleep-manager config. Signs requests, never sent
  *   poll_interval - Status poll interval in seconds (default: 30)
  *   waker_name    - Waker hostname for the serial number (optional; defaults to hostname in waker_url)
  */
@@ -168,7 +178,10 @@ class SleepManagerSwitch {
         path: fullUrl.pathname + fullUrl.search,
         method,
         headers: {
-          "X-API-Key": this.apiKey,
+          "X-Signature": sign(
+            this.apiKey, Math.floor(Date.now() / 1000), crypto.randomBytes(16).toString("hex"),
+            method, fullUrl.pathname, "",
+          ),
           "Accept": "application/json",
         },
         timeout: 10000,

@@ -1,0 +1,30 @@
+[
+ {
+  "config": "# Sleep Manager configuration (TOML)\n# Both machines use the same config file.\n\n[common]\ndomain = \"localdomain\"\nport = 51339\ndefault_request_timeout = 4\napi_key = \"your-secure-api-key-here\"\nheartbeat_interval = 60\nwake_timeout = 120\nheartbeat_miss_threshold = 3\n\n[waker]\nname = \"waker_url\"\nwol_exec = \"/usr/sbin/etherwake\"\n\n[sleeper]\nname = \"sleeper_url\"\nmac_address = \"aa:bb:cc:dd:ee:ff\"\nsystemctl_command = \"/usr/bin/systemctl\"\nsuspend_verb = \"suspend\"\nstatus_verb = \"is-system-running\"\n",
+  "checksum": "eab433cd687009a3"
+ },
+ {
+  "config": "",
+  "checksum": "cc8390d56b80a914"
+ },
+ {
+  "config": "[COMMON]\nAPI_KEY = 'k'\n[waker]\nName = 'w'\n",
+  "checksum": "b93d613c3670f303"
+ },
+ {
+  "config": "[common]\nx = ['é', '日本', '😀', \"\\u0001\\t\\n\\r\\b\\f\\\\\\\"/\\u007f\"]\n'ключ' = 1\n",
+  "checksum": "3f0783715b1dc0b7"
+ },
+ {
+  "config": "[common]\nx = [0.0, -0.0, 1.0, 0.1, 1e15, 1e16, 1.5e16, 123456789012345680.0, 1e-4, 1e-5, 1.5e-7, 1e22, 1e100, 5e-324, 1.7976931348623157e308, 3.05]\n",
+  "checksum": "253e27e9ee08c025"
+ },
+ {
+  "config": "[common]\nx = [true, false, 9223372036854775807, -5, [], {}, {b = 1, a = {}}, [[1], ['a']]]\n",
+  "checksum": "d0d76bccc9784ff1"
+ },
+ {
+  "config": "unused = 1\n[common]\nport = 51339\n[other]\nx = 1\n",
+  "checksum": "ab8a9778f1cae80e"
+ }
+]

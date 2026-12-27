@@ -1,6 +1,6 @@
 # The workflows' actions are pinned to commit hashes, so nobody can swap the
-# code behind a tag; Dependabot proposes the new hashes. Every pull request is
-# labelled `release:patch` so merging it is a patch release (AGENTS.md, "Releases").
+# code behind a tag. Dependabot proposes the new hashes. Every pull request is
+# labelled `release:patch` so merging it is a patch release (release.yml).
 # Weekly on Fridays, per ecosystem: one grouped pull request for the minor and
 # patch updates, and one pull request per major update. Dependabot security
 # updates (repository settings) open theirs as soon as GitHub raises an alert.
@@ -16,20 +16,14 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     labels: [dependencies, "release:patch"]
-  # Only uv.lock: the floors in pyproject.toml match Debian 12's packages,
-  # which the .deb depends on.
-  - package-ecosystem: uv
+  # The Rust dependencies, within the ranges Cargo.toml allows.
+  - package-ecosystem: cargo
     directory: /
-    versioning-strategy: lockfile-only
-    # Include indirect dependencies (urllib3 via requests, werkzeug via flask):
-    # by default Dependabot only updates the direct ones.
-    allow:
-      - dependency-type: all
     schedule:
       interval: weekly
       day: friday
     groups:
-      uv:
+      cargo:
         patterns: ["*"]
         update-types: [minor, patch]
     labels: [dependencies, "release:patch"]

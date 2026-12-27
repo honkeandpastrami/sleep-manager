@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+
+# 2.x served port 51339 through nginx. The service opens it itself now.
+dpkg-maintscript-helper rm_conffile /etc/nginx/sites-available/sleep-manager 3.0.0~ sleep-manager -- "$@"
+
+#DEBHELPER#

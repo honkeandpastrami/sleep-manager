@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stands in for etherwake: one MAC address fails, any other works.
+if [ "$1" = "ff:ff:ff:ff:ff:ff" ]; then
+    echo "SIOCGIFHWADDR on eth0 failed" >&2
+    exit 3
+fi
+echo "sent to $1"
