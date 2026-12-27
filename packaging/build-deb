@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# build-deb: the service as a Debian package, for one architecture.
+#
+#   packaging/build-deb amd64|armhf|arm64
+#
+# Prints the package's path, target/debian/sleep-manager_VERSION_ARCH.deb.
+# The version is packaging/version's. Needs cargo-zigbuild (with zig) and
+# cargo-deb.
+
+set -euo pipefail
+
+case ${1:-} in
+    amd64) target=x86_64-unknown-linux-gnu ;;
+    armhf) target=armv7-unknown-linux-gnueabihf ;;
+    arm64) target=aarch64-unknown-linux-gnu ;;
+    *) echo "usage: $0 amd64|armhf|arm64" >&2; exit 2 ;;
+esac
+# Debian 12's glibc, so one package serves Debian 12 and 13. Not musl: a static
+# binary can't use libnss-mdns, so it wouldn't find .local names.
+glibc=2.36
+
+cd "$(dirname "$0")/.."
+version=$(packaging/version)
+
+# The Homebridge plugin, with this version (x.y.z only).
+plugin=target/homebridge-sleep-manager
+rm -rf "$plugin"
+mkdir -p target
+cp -R homebridge-sleep-manager "$plugin"
+sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"${version%%[^0-9.]*}\"/" "$plugin/package.json"
+
+# The binary reports the same version as the package.
+SLEEP_MANAGER_VERSION=$version \
+    cargo zigbuild --quiet --locked --release --target "$target.$glibc"
+cargo deb --no-build --no-strip --target "$target" --deb-version "$version" \
+    --output "target/debian/sleep-manager_${version}_$1.deb"

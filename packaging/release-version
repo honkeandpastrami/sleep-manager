@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release-version: the version a release of HEAD on main gets (AGENTS.md, "Releases").
 #
-#   scripts/release-version
+#   packaging/release-version
 #
 # HEAD already tagged vX.Y.Z (a release run again): X.Y.Z. Otherwise the last
 # release's version, bumped once by the largest bump among the pull requests

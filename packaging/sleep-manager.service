@@ -1,0 +1,21 @@
+[Unit]
+Description=Sleep Manager
+Documentation=https://github.com/honkeandpastrami/sleep-manager
+After=network-online.target avahi-daemon.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/sleep-manager
+User=sleep-manager
+Group=sleep-manager
+Restart=always
+RestartSec=10
+TimeoutStopSec=10
+# No NoNewPrivileges: it runs etherwake and systemctl through sudo.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

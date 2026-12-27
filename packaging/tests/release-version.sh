@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/release-version on a scratch repository, with a stand-in for `gh`
+# packaging/release-version on a scratch repository, with a stand-in for `gh`
 # that answers each commit's pull request author and labels from
 # $LABELS_DIR/<commit>.
 
@@ -9,8 +9,8 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/repo/scripts" "$work/bin" "$work/labels"
-cp "$here/scripts/release-version" "$work/repo/scripts/"
+mkdir -p "$work/repo/packaging" "$work/bin" "$work/labels"
+cp "$here/packaging/release-version" "$work/repo/packaging/"
 cat > "$work/bin/gh" << 'EOF'
 #!/usr/bin/env bash
 # gh api repos/<repo>/commits/<commit>/pulls --jq ...: the author, then one label per line.
@@ -28,7 +28,7 @@ merge() { # a merged pull request by $author with these labels
     printf '%s\n' "${author:-someone}" "$@" > "$LABELS_DIR/$(git rev-parse HEAD)"
 }
 expect() {
-    got=$(scripts/release-version)
+    got=$(packaging/release-version)
     [ "$got" = "$1" ] || { echo "expected $1, got $got"; exit 1; }
 }
 

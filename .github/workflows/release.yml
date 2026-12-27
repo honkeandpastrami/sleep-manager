@@ -1,11 +1,15 @@
-# Every merge to main is a release (AGENTS.md, "Releases"): it picks the next
-# version from the merged pull requests' labels (scripts/release-version), tags
-# the merge commit vX.Y.Z, builds the Debian package, smoke-tests it, creates a
-# GitHub Release with the .deb attached, and has honkeandpastrami/debian-repo
-# publish it. Nothing in the repo holds the version: every build takes it from
-# the tag (scripts/version, hatch-vcs).
+# Every merge to main is a release: it picks the next version from the merged
+# pull requests' labels (packaging/release-version), tags the merge commit
+# vX.Y.Z, builds the amd64, armhf and arm64 Debian packages (one job each, in
+# parallel), installs and runs each on Debian 12 and 13, creates a GitHub
+# Release with them attached, and has honkeandpastrami/debian-repo publish them.
+# Nothing in the repo holds the version: every build takes it from the tag
+# (packaging/version).
 # The tag is pushed only once everything is built and tested, so a failed run
 # leaves nothing behind, and running it again picks the same version.
+#
+# Labels: `release:major`, `release:minor` (or none) and `release:patch` pick
+# the bump; Dependabot's pull requests are always a patch.
 name: release
 
 on:
@@ -20,42 +24,91 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  release:
+  # The version this merge releases, from the merged pull requests' labels.
+  version:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Pick the version and tag it
+      - id: pick
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "version=$(packaging/release-version)" >> "$GITHUB_OUTPUT"
+
+  # Each architecture's package, built from the tagged commit and smoke-tested.
+  deb:
+    needs: version
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: [amd64, armhf, arm64]
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Tag the commit locally
+        run: packaging/tag-release "$VERSION"
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-zigbuild,cargo-deb
+      - name: Add the Rust targets
+        run: rustup target add x86_64-unknown-linux-gnu armv7-unknown-linux-gnueabihf aarch64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-${{ matrix.arch }}
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: matrix.arch != 'amd64'
+        with:
+          platforms: arm,arm64
+      - name: Build and smoke-test the Debian package
         run: |
-          version=$(scripts/release-version)
-          if [ -z "$(git tag --points-at HEAD --list "v$version")" ]; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git tag -a "v$version" -m "v$version"
-          fi
-          test "$(scripts/version)" = "$version" ||
-              { echo "scripts/version says $(scripts/version), not $version"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Build the Debian package on Debian 12
-        run: |
-          deb=$(scripts/in-debian.sh bookworm scripts/debian-build.sh)
-          test "$deb" = "dist/deb/sleep-manager_${VERSION}_all.deb"
-          echo "DEB=$deb" >> "$GITHUB_ENV"
-      - name: Install and test on Debian 12
-        run: scripts/in-debian.sh bookworm scripts/debian-test.sh "$DEB"
-      - name: Install and test on Debian 13
-        run: scripts/in-debian.sh trixie scripts/debian-test.sh "$DEB"
+          deb=$(packaging/build-deb ${{ matrix.arch }})
+          test "$deb" = "target/debian/sleep-manager_${VERSION}_${{ matrix.arch }}.deb"
+          for release in bookworm trixie; do
+              packaging/tests/deb-smoke.sh "$deb" "$release" "$VERSION"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb-${{ matrix.arch }}
+          path: target/debian/sleep-manager_${{ env.VERSION }}_${{ matrix.arch }}.deb
+          if-no-files-found: error
+
+  # Only once every package is built and tested: the tag, the release, the apt repository.
+  publish:
+    needs: [version, deb]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: deb-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/dist
       - name: Push the tag
-        run: git push origin "v$VERSION"
+        run: |
+          packaging/tag-release "$VERSION"
+          git push origin "v$VERSION"
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v$VERSION" dist/deb/*.deb --verify-tag --generate-notes \
+          gh release create "v$VERSION" "$RUNNER_TEMP"/dist/*.deb --verify-tag --generate-notes \
               --title "Sleep Manager $VERSION"
       # debian-repo rebuilds the apt repository from releases, this one included.
       - name: Update the apt repository
