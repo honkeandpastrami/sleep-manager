@@ -88,7 +88,7 @@ fn replay(scenario: &Value) {
         let reply = app.handle(&Request {
             method,
             path: step["path"].as_str().unwrap(),
-            local: true,
+            private: true,
             api_key: header("x-api-key"),
             signature: None,
             content_type: header("content-type"),
@@ -138,11 +138,11 @@ fn other_machines_must_sign() {
         },
     )
     .unwrap();
-    let ask = |path, local, api_key, signature: Option<&str>| {
+    let ask = |path, private, api_key, signature: Option<&str>| {
         let request = Request {
             method: "GET",
             path,
-            local,
+            private,
             api_key,
             signature,
             content_type: None,

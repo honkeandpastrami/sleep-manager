@@ -6,6 +6,7 @@ fn peer(name: &str, domain: &str) -> Peer {
         domain: domain.into(),
         port: "1".into(),
         api_key: "k".into(),
+        ca_bundle: None,
         timeout: Duration::from_secs(1),
     }
 }
