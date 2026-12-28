@@ -54,7 +54,7 @@ tls_cert = "/etc/letsencrypt/live/example.com/fullchain.pem"
 tls_key = "/etc/letsencrypt/live/example.com/privkey.pem"
 ```
 
-- Both machines need TLS on, but not the same certificate. Each can have its own, or they can share one, such as a wildcard.
+- Turn it on at both machines or at neither. They don't need the same certificate: each can have its own, or they can share one, such as a wildcard.
 - Each certificate must cover its machine's `name.domain` and come from an authority the other machine trusts, such as Let's Encrypt.
 - The paths may differ between the machines.
 - The files can stay readable by root only.
