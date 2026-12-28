@@ -172,8 +172,10 @@ fi
 echo "--- a renewed certificate"
 use_certificate "$sleeper" renewed
 docker exec "$sleeper" systemctl start sleep-manager-reload.service
-served=$(docker exec "$sleeper" sh -c 'openssl s_client -connect localhost:51339 < /dev/null 2> /dev/null' |
-    openssl x509 -noout -serial)
+# The pipe is in the container's shell, which has no pipefail: x509 stops reading
+# after the certificate, and that may kill s_client.
+served=$(docker exec "$sleeper" sh -c \
+    'openssl s_client -connect localhost:51339 < /dev/null 2> /dev/null | openssl x509 -noout -serial')
 [ "$served" = "$(openssl x509 -noout -serial -in "$work/renewed/cert.pem")" ] ||
     { echo "not the renewed certificate: $served" >&2; exit 1; }
 expect "$waker" /waker/suspend '"status_code":200'

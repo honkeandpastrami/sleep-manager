@@ -47,7 +47,7 @@ Without [TLS](#tls), requests are signed but not encrypted, so keep the machines
 
 ### TLS
 
-Optional, and off by default. To turn it on, add to `[common]` on both machines, then restart both:
+Optional, and off by default. It encrypts requests and proves which machine answers. `api_key` is still what authorizes the caller. To turn it on, add to `[common]` on both machines, then restart both:
 
 ```toml
 tls_cert = "/etc/letsencrypt/live/example.com/fullchain.pem"
