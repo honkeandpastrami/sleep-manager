@@ -117,6 +117,18 @@ expect() {
     echo "${1#"$id-"} $2: expected $3, got $answer" >&2
     exit 1
 }
+# Waits until the waker's log has the text.
+expect_log() {
+    for _ in $(seq 40); do
+        if docker exec "$waker" sh -c "journalctl -u sleep-manager -o cat | grep -qF '$1'"; then
+            echo "ok: waker log has $1"
+            return
+        fi
+        sleep 1
+    done
+    echo "waker log: expected $1" >&2
+    exit 1
+}
 install() { docker exec -e DEBIAN_FRONTEND=noninteractive "$1" dpkg -i "/work/$2.deb"; }
 on='"config_compatible":true,"homekit":"on","op":"status","state":"ON"'
 
@@ -137,7 +149,8 @@ docker exec "$sleeper" sh -euc '
     systemctl is-enabled sleep-manager sleep-manager-delay'
 expect "$waker" /waker/status "$on"
 expect "$waker" /waker/suspend '"url":"http://sleeper.local:51339/sleeper/suspend"'
-expect "$waker" /waker/status '"state":"OFF"'
+# From the log, because heartbeats soon turn the state back to ON.
+expect_log "ON -> OFF (suspend requested)"
 expect "$waker" /waker/wake '"returncode":0'
 expect "$waker" /waker/status "$on"
 

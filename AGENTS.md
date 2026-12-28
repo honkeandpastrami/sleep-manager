@@ -32,6 +32,7 @@ Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb
 - `cargo fmt`, and clippy with `-D warnings`, clean.
 - Unit tests live in a `tests.rs` beside their module, never inline. Code scanning skips these files.
 - Never skip, ignore or loosen a test to get green. Fix the cause.
+- No test may depend on timing. Pass time in, or wait for an event. A time limit may only end a test that has already failed.
 - Run `just check` before every push. Changes under `packaging/`, `Cargo.toml`'s `[package.metadata.deb]` or the workflows also need `just deb-smoke`.
 
 ## CI
