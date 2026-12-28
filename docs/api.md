@@ -14,8 +14,8 @@ From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [s
 | `GET /waker/wake` | Sends the Wake-on-LAN packet |
 | `GET /waker/suspend` | Asks the sleeper to suspend |
 | `GET /waker/status` | The sleeper's state, without contacting it |
-| `GET /waker/config` | All settings but the API key and the TLS paths, and `config_checksum` |
-| `POST /waker/heartbeat` | The sleeper reports it's awake: `{"checksum": "..."}` |
+| `GET /waker/config` | All settings but the API key and the TLS paths |
+| `POST /waker/heartbeat` | The sleeper reports it's awake, and the seconds to its next report: `{"interval": 60}` |
 | `GET /sleeper/suspend` | Suspends the sleeper a few seconds after answering |
 | `GET /sleeper/status` | `systemctl is-system-running`. A 500 for anything but `running` |
 | `GET /sleeper/config` | The same as `/waker/config` |
@@ -23,7 +23,7 @@ From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [s
 ## Status
 
 ```json
-{"op": "status", "state": "ON", "homekit": "on", "config_compatible": true}
+{"op": "status", "state": "ON", "homekit": "on"}
 ```
 
 | `state` | `homekit` | Meaning |
@@ -33,9 +33,7 @@ From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [s
 | `ON` | `on` | Heartbeats arrive |
 | `FAILED` | `failed` | No heartbeat within `wake_timeout`. Waking again retries |
 
-`config_compatible` says whether both machines have the same settings. It's `null` until the first heartbeat.
-
-After a suspend, heartbeats are ignored for two `heartbeat_interval`s, so a late one doesn't turn the state back to `ON`.
+After a suspend, heartbeats are ignored for two intervals, so a late one doesn't turn the state back to `ON`.
 
 ## Suspend
 

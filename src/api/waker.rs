@@ -8,9 +8,6 @@ use super::{App, Error, Request};
 use crate::peer::Failure;
 use crate::state::State;
 
-/// How much of an unexpected checksum goes to the log.
-const LOGGED_CHECKSUM: usize = 64;
-
 pub fn wake(app: &App, _: &Request) -> Result<Value, Error> {
     let sleeper = &app.config.sleeper;
     tracing::info!("waking {}", sleeper.name);
@@ -62,8 +59,7 @@ fn unreachable(status: &str, error: &str, details: &str) -> Value {
 }
 
 pub fn status(app: &App, _: &Request) -> Result<Value, Error> {
-    let sleeper = app.sleeper();
-    let state = sleeper.state();
+    let state = app.sleeper().state();
     Ok(json!({
         "op": "status",
         "state": state.as_str(),
@@ -72,32 +68,13 @@ pub fn status(app: &App, _: &Request) -> Result<Value, Error> {
             State::Off => "off",
             State::Failed => "failed",
         },
-        "config_compatible": sleeper.config_compatible,
     }))
 }
 
-/// Counts whatever the body says: the body only carries the config checksum.
+/// Any body counts as a heartbeat. `interval` is the seconds to the next one.
 pub fn heartbeat(app: &App, request: &Request) -> Result<Value, Error> {
     let body: Value = serde_json::from_slice(request.body).unwrap_or_default();
-    let theirs = &body["checksum"];
-    let compatible = *theirs == app.checksum;
-
-    let mut sleeper = app.sleeper();
-    let state = sleeper.heartbeat((app.system.now)());
-    sleeper.config_compatible = Some(compatible);
-    let mut reply = json!({
-        "op": "heartbeat",
-        "state": state.as_str(),
-        "config_compatible": compatible,
-    });
-    if !compatible {
-        // JSON text has no raw line breaks, so it can't forge log lines.
-        let theirs: String = theirs.to_string().chars().take(LOGGED_CHECKSUM).collect();
-        tracing::error!(
-            "the sleeper's config differs: checksum {theirs}, ours {}",
-            app.checksum
-        );
-        reply["waker_checksum"] = json!(app.checksum);
-    }
-    Ok(reply)
+    let interval = body["interval"].as_f64().filter(|i| *i > 0.0);
+    let state = app.sleeper().heartbeat((app.system.now)(), interval);
+    Ok(json!({"op": "heartbeat", "state": state.as_str()}))
 }

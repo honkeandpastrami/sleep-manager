@@ -117,7 +117,7 @@ expect_log() {
     echo "waker log: expected $1" >&2
     exit 1
 }
-on='"config_compatible":true,"homekit":"on","op":"status","state":"ON"'
+on='"homekit":"on","op":"status","state":"ON"'
 
 expect "$waker" /health '"role":"waker"'
 expect "$sleeper" /health '"role":"sleeper"'

@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 
 /// The least a config needs, with `common` added to that section.
@@ -26,26 +28,13 @@ fn defaults_are_the_packaged_values() {
     packaged.common.domain.clone_from(&minimal.common.domain);
     packaged.waker.name.clone_from(&minimal.waker.name);
     packaged.sleeper.name.clone_from(&minimal.sleeper.name);
-    assert_eq!(packaged.checksum(), minimal.checksum());
+    assert_eq!(json!(packaged), json!(minimal));
 }
 
 #[test]
 fn unknown_settings_are_ignored() {
     let config = Config::parse(&format!("a = 1\n{}\n[b]", minimal_text("c = 2026-01-01")));
-    assert_eq!(config.unwrap().checksum(), minimal("").checksum());
-}
-
-#[test]
-fn the_checksum_covers_the_settings() {
-    let checksum = minimal("").checksum();
-    assert_eq!(checksum.len(), 16);
-    assert_ne!(minimal("port = 1").checksum(), checksum);
-    assert_ne!(minimal("wake_timeout = 1").checksum(), checksum);
-    // The same value, written another way.
-    assert_eq!(minimal("wake_timeout = 120.0").checksum(), checksum);
-    // Each machine may have its own certificate.
-    let tls = minimal("tls_cert = \"a\"\ntls_key = \"b\"");
-    assert_eq!(tls.checksum(), checksum);
+    assert_eq!(json!(config.unwrap()), json!(minimal("")));
 }
 
 #[test]

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::api::App;
 use crate::peer::Peer;
@@ -17,31 +17,21 @@ pub fn start(app: &Arc<App>) {
     let interval = Duration::from_secs_f64(app.config.common.heartbeat_interval);
     let waker = app.peer(&app.config.waker.name, TIMEOUT);
     tracing::info!("sending a heartbeat to {} every {interval:?}", waker.name);
-    let checksum = app.checksum().to_owned();
     thread::spawn(move || {
         loop {
             thread::sleep(interval);
-            send(&waker, &checksum);
+            send(&waker, interval);
         }
     });
 }
 
-fn send(waker: &Peer, checksum: &str) {
-    let body = json!({"checksum": checksum}).to_string();
-    let answer = match waker.post("/waker/heartbeat", &body) {
-        Ok(answer) => answer,
-        Err(failure) => {
-            tracing::debug!("heartbeat not sent: {failure:?}");
-            return;
+fn send(waker: &Peer, interval: Duration) {
+    let body = json!({"interval": interval.as_secs_f64()}).to_string();
+    match waker.post("/waker/heartbeat", &body) {
+        Ok(answer) if answer.status == 401 => {
+            tracing::error!("the waker refused the heartbeat: its log says why");
         }
-    };
-    if answer.status == 401 {
-        tracing::error!("the waker refused the heartbeat: its log says why");
-        return;
-    }
-    let reply: Value = serde_json::from_str(&answer.text).unwrap_or_default();
-    if reply["config_compatible"] == false {
-        let theirs = &reply["waker_checksum"];
-        tracing::error!("the waker's config differs: checksum {theirs}, ours \"{checksum}\"");
+        Ok(_) => {}
+        Err(failure) => tracing::debug!("heartbeat not sent: {failure:?}"),
     }
 }

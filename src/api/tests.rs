@@ -167,7 +167,6 @@ fn the_config_has_no_secrets() {
     let config = machine.get("/sleeper/config");
     assert_eq!(config["common"]["port"], 51339);
     assert_eq!(config["sleeper"]["name"], "sleeper");
-    assert_eq!(config["config_checksum"], machine.app.checksum());
     let text = config.to_string();
     assert!(!text.contains(KEY) && !text.contains("secret"), "{text}");
 }
@@ -189,7 +188,6 @@ fn wakes_and_gives_up_at_the_timeout() {
             "op": "status",
             "state": "FAILED",
             "homekit": "failed",
-            "config_compatible": null,
         })
     );
 }
@@ -209,22 +207,26 @@ fn a_failed_command_is_an_error() {
 }
 
 #[test]
-fn heartbeats_compare_the_configs() {
+fn heartbeats_say_when_to_expect_the_next() {
     let waker = waker();
-    let ours = waker.app.checksum();
-    // What the sleeper sends.
-    let same = json!({"checksum": sleeper().app.checksum()}).to_string();
     assert_eq!(
-        waker.heartbeat(&same),
-        json!({"op": "heartbeat", "state": "ON", "config_compatible": true})
+        waker.heartbeat("{\"interval\": 100}"),
+        json!({"op": "heartbeat", "state": "ON"})
     );
-    assert_eq!(waker.get("/waker/status")["config_compatible"], true);
-    for other in ["{\"checksum\": \"x\"}", "{}", "[1]", "", "{bad"] {
-        let reply = waker.heartbeat(other);
-        assert_eq!(reply["state"], "ON", "{other}");
-        assert_eq!(reply["config_compatible"], false, "{other}");
-        assert_eq!(reply["waker_checksum"], ours, "{other}");
+    // Without a usable interval, the last one stays.
+    for body in [
+        "{\"interval\": 0}",
+        "{\"interval\": \"x\"}",
+        "[1]",
+        "{bad",
+        "",
+    ] {
+        assert_eq!(waker.heartbeat(body)["state"], "ON", "{body}");
     }
+    waker.advance(300);
+    assert_eq!(waker.state(), "ON");
+    waker.advance(1);
+    assert_eq!(waker.state(), "OFF");
 }
 
 #[test]

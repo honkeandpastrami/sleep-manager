@@ -33,7 +33,7 @@ Settings with a default can be left out.
 | `domain` | The machines call each other `name.domain`, or `name.local` (mDNS) if that doesn't resolve |
 | `port` | HTTP port (default 51339) |
 | `default_request_timeout` | Seconds the waker waits for the sleeper to answer (default 4) |
-| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 60) |
+| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 60). The waker learns it from them |
 | `heartbeat_miss_threshold` | Missed heartbeats before the sleeper counts as off (default 3) |
 | `wake_timeout` | Seconds to wait for a heartbeat after a wake (default 120) |
 | **`[waker]`** | |
@@ -79,4 +79,3 @@ sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
 - **401 "Invalid signature":** the `api_key`s differ, or the clocks are more than 60 seconds apart. The log of the machine that refused says which. Check the clock with `timedatectl`.
 - **`curl` gets "Empty reply from server":** TLS is on. Use `https://name.domain:51339`.
 - **The log says "TLS to the other machine failed":** its certificate expired, doesn't cover its `name.domain`, or comes from an authority this machine doesn't trust. The message says which.
-- **`config_compatible` is `false`:** the two config files differ.

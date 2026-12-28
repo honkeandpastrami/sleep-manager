@@ -6,7 +6,6 @@ use std::time::Duration;
 use anyhow::{Context, Result, anyhow};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
-use sha2::{Digest, Sha256};
 
 /// Where the package installs the configuration file.
 pub const DEFAULT_PATH: &str = "/etc/sleep-manager/sleep-manager-config.toml";
@@ -14,8 +13,7 @@ pub const DEFAULT_PATH: &str = "/etc/sleep-manager/sleep-manager-config.toml";
 /// The API key in the packaged configuration file.
 const EXAMPLE_API_KEY: &str = "your-secure-api-key-here";
 
-/// Serialized for the checksum and the API, without what is secret or may
-/// differ between the machines.
+/// Serialized for the API, without the secrets.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Config {
     pub common: Common,
@@ -121,13 +119,6 @@ impl Config {
             let line = before.unwrap_or_default().matches('\n').count() + 1;
             anyhow!("line {line}: {}", e.message())
         })
-    }
-
-    /// Two machines with the same settings have the same checksum.
-    pub fn checksum(&self) -> String {
-        let settings = serde_json::to_vec(self).expect("plain data");
-        let hash = Sha256::digest(settings);
-        hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
     }
 
     /// Whether signatures made with the API key could give it away: a short

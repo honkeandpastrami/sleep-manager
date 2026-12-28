@@ -27,7 +27,6 @@ pub struct System {
 pub struct App {
     pub config: Config,
     pub role: Role,
-    checksum: String,
     system: System,
     sleeper: Mutex<Sleeper>,
     verifier: Verifier,
@@ -65,12 +64,10 @@ impl App {
         let common = &config.common;
         let settings = Settings {
             wake_timeout: common.wake_timeout,
-            heartbeat_interval: common.heartbeat_interval,
             miss_threshold: common.heartbeat_miss_threshold,
         };
         Ok(Self {
             role: host::role(&config, names)?,
-            checksum: config.checksum(),
             config,
             system,
             sleeper: Mutex::new(Sleeper::new(settings)),
@@ -94,11 +91,6 @@ impl App {
     /// The timeout transitions of the waker's view of the sleeper.
     pub fn check_timeouts(&self) {
         self.sleeper().check_timeouts((self.system.now)());
-    }
-
-    /// Identifies this machine's config to the other one.
-    pub fn checksum(&self) -> &str {
-        &self.checksum
     }
 
     /// The machine called `name` in the config.
@@ -214,9 +206,7 @@ fn health(app: &App, _: &Request) -> Result<Value, Error> {
 }
 
 fn config(app: &App, _: &Request) -> Result<Value, Error> {
-    let mut reply = json!(app.config);
-    reply["config_checksum"] = json!(app.checksum);
-    Ok(reply)
+    Ok(json!(app.config))
 }
 
 #[cfg(test)]

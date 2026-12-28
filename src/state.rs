@@ -25,10 +25,12 @@ impl State {
     }
 }
 
+/// Until the first heartbeat, in seconds.
+const DEFAULT_INTERVAL: f64 = 60.0;
+
 #[derive(Debug)]
 pub struct Settings {
     pub wake_timeout: f64,
-    pub heartbeat_interval: f64,
     /// Heartbeats missed in a row before the sleeper counts as off.
     pub miss_threshold: f64,
 }
@@ -40,8 +42,8 @@ pub struct Sleeper {
     last_heartbeat: f64,
     wake_requested: f64,
     suspend_requested: Option<f64>,
-    /// Whether the last heartbeat's config checksum matched ours.
-    pub config_compatible: Option<bool>,
+    /// Seconds between heartbeats. The sleeper says it in each one.
+    interval: f64,
 }
 
 impl Sleeper {
@@ -52,7 +54,7 @@ impl Sleeper {
             last_heartbeat: 0.0,
             wake_requested: 0.0,
             suspend_requested: None,
-            config_compatible: None,
+            interval: DEFAULT_INTERVAL,
         }
     }
 
@@ -77,8 +79,10 @@ impl Sleeper {
         self.set(State::Off, "suspend requested");
     }
 
-    pub fn heartbeat(&mut self, now: f64) -> State {
-        let window = 2.0 * self.settings.heartbeat_interval;
+    /// `interval` is when to expect the next one, if the sleeper said so.
+    pub fn heartbeat(&mut self, now: f64, interval: Option<f64>) -> State {
+        self.interval = interval.unwrap_or(self.interval);
+        let window = 2.0 * self.interval;
         if self.suspend_requested.is_some_and(|at| now - at < window) {
             tracing::debug!("heartbeat ignored: suspend requested");
             return self.state;
@@ -91,7 +95,7 @@ impl Sleeper {
 
     /// Applies the timeouts. Called every few seconds.
     pub fn check_timeouts(&mut self, now: f64) {
-        let silence = self.settings.heartbeat_interval * self.settings.miss_threshold;
+        let silence = self.interval * self.settings.miss_threshold;
         match self.state {
             State::Waking if now - self.wake_requested >= self.settings.wake_timeout => {
                 self.set(State::Failed, "no heartbeat within wake_timeout");
