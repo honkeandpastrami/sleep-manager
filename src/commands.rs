@@ -1,21 +1,14 @@
 //! Running system commands.
 
 use std::ffi::OsString;
-use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
+
+use anyhow::{Context, Result, bail};
 
 /// Runs commands found on `path`, in the form of the `PATH` variable.
 pub struct Commands {
     path: OsString,
-}
-
-pub struct Output {
-    /// The exit code, or minus the signal that ended the command.
-    pub code: i32,
-    pub stdout: String,
-    pub stderr: String,
 }
 
 impl Commands {
@@ -32,23 +25,24 @@ impl Commands {
         command
     }
 
-    /// Runs a command to its end.
-    pub fn run(&self, args: &[&str]) -> io::Result<Output> {
-        let output = self.command(args).output()?;
-        let status = output.status;
-        Ok(Output {
-            code: status
-                .code()
-                .unwrap_or_else(|| -status.signal().unwrap_or(1)),
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        })
+    /// Runs a command to its end and returns what it printed. Errors have no
+    /// MAC addresses in them.
+    pub fn run(&self, args: &[&str]) -> Result<String> {
+        let name = redact(&args.join(" "));
+        let output = self.command(args).output();
+        let output = output.with_context(|| format!("cannot run {name}"))?;
+        if !output.status.success() {
+            let stderr = redact(&String::from_utf8_lossy(&output.stderr));
+            bail!("{name}: {}: {}", output.status, stderr.trim());
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     }
 
     /// Starts a command and doesn't wait for it. Its result is only logged.
-    pub fn start(&self, args: &[&str]) -> io::Result<()> {
-        let mut child = self.command(args).spawn()?;
-        let name = args.join(" ");
+    pub fn start(&self, args: &[&str]) -> Result<()> {
+        let name = redact(&args.join(" "));
+        let child = self.command(args).spawn();
+        let mut child = child.with_context(|| format!("cannot run {name}"))?;
         std::thread::spawn(move || match child.wait() {
             Ok(status) if status.success() => {}
             Ok(status) => tracing::error!("{name}: {status}"),
@@ -57,19 +51,17 @@ impl Commands {
         Ok(())
     }
 
-    /// The path of an executable, as `which` finds it.
-    pub fn find(&self, name: &str) -> Option<String> {
-        std::env::split_paths(&self.path)
-            .map(|dir| dir.join(name))
-            .find(|file| {
-                file.metadata()
-                    .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-            })
-            .map(|file| file.to_string_lossy().into_owned())
+    /// Whether this is an executable, by its path or its name on `path`.
+    pub fn exists(&self, command: &str) -> bool {
+        std::env::split_paths(&self.path).any(|directory| {
+            // An absolute path replaces the directory.
+            let file = directory.join(command).metadata();
+            file.is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
     }
 }
 
-/// Hides MAC addresses in text that goes to logs or error responses.
+/// Hides MAC addresses in text that goes to logs.
 pub fn redact(text: &str) -> String {
     const MAC: usize = "aa:bb:cc:dd:ee:ff".len();
     let bytes = text.as_bytes();

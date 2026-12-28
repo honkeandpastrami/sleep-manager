@@ -40,9 +40,6 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     test "$(stat -c %a /etc/sudoers.d/$name)" = 440
     visudo -c > /dev/null
     grep -q "^hosts:.*mdns" /etc/nsswitch.conf
-    for unwanted in python3 python3-minimal nginx-common; do
-        ! dpkg-query -W -f "\${Status}\n" $unwanted 2> /dev/null | grep -q " installed$"
-    done
     plugin=/usr/lib/$name/homebridge-$name
     grep -q "^install --prefix /var/lib/homebridge $plugin$" /tmp/npm-call
     if [ -n "$VERSION" ]; then
@@ -65,7 +62,7 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     sed -i "/^\[common\]/a tls_cert = \"/tmp/cert.pem\"\ntls_key = \"/tmp/key.pem\"" $config
     runuser -u $name -- $name &
     for _ in $(seq 60); do
-        if health 2> /dev/null | grep -q "\"role\":\"waker\",\"valid\":true},\"status\":\"healthy\""; then
+        if health 2> /dev/null | grep -q "\"role\":\"waker\",\"status\":\"healthy\""; then
             ok=1
             break
         fi

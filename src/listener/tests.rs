@@ -30,7 +30,7 @@ async fn ask(port: u16, ca_bundle: Option<PathBuf>) -> Result<String, Failure> {
     let peer = Peer {
         name: name.into(),
         domain: domain.into(),
-        port: port.to_string(),
+        port,
         api_key: "k".into(),
         ca_bundle,
         timeout: Duration::from_secs(5),

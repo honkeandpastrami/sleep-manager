@@ -7,31 +7,33 @@ fn commands() -> Commands {
 #[test]
 fn runs_what_is_on_its_path() {
     let output = commands().run(&["sudo", "etherwake", "aa"]).unwrap();
-    assert_eq!((output.code, output.stdout.as_str()), (0, "sent to aa\n"));
+    assert_eq!(output, "sent to aa\n");
 }
 
 #[test]
-fn reports_failures() {
-    let output = commands()
-        .run(&["sh", "-c", "echo no >&2; exit 4"])
-        .unwrap();
-    assert_eq!((output.code, output.stderr.as_str()), (4, "no\n"));
-    let output = commands().run(&["sh", "-c", "kill -9 $$"]).unwrap();
-    assert_eq!(output.code, -9);
-    assert!(commands().run(&["no-such-command"]).is_err());
+fn failures_say_why() {
+    let error = |args: &[&str]| format!("{:#}", commands().run(args).unwrap_err());
+    let failed = error(&["etherwake", "ff:ff:ff:ff:ff:ff"]);
+    assert_eq!(
+        failed,
+        "etherwake xx:xx:xx:xx:xx:xx: exit status: 3: SIOCGIFHWADDR on eth0 failed"
+    );
+    assert!(error(&["sh", "-c", "kill -9 $$"]).contains("signal: 9"));
+    assert!(error(&["no-such-command"]).starts_with("cannot run no-such-command: "));
     assert!(commands().start(&["no-such-command"]).is_err());
 }
 
 #[test]
-fn finds_only_executables() {
-    let found = commands().find("etherwake");
-    assert_eq!(found.as_deref(), Some("tests/fixtures/bin/etherwake"));
-    assert_eq!(commands().find("no-such-command"), None);
-    assert_eq!(
-        Commands::new("tests/fixtures".into()).find("api.json"),
-        None
-    );
-    assert_eq!(Commands::new("tests/fixtures".into()).find("bin"), None);
+fn only_executables_exist() {
+    let full = std::env::current_dir().unwrap().join("tests/fixtures/bin");
+    let full = full.join("etherwake");
+    assert!(commands().exists("etherwake"));
+    assert!(commands().exists(full.to_str().unwrap()));
+    assert!(!commands().exists("no-such-command"));
+    assert!(!commands().exists("/no/such/command"));
+    let fixtures = Commands::new("tests/fixtures".into());
+    assert!(!fixtures.exists("signature.json"));
+    assert!(!fixtures.exists("bin"));
 }
 
 #[test]

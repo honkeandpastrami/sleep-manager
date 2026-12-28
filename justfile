@@ -23,6 +23,6 @@ deb arch:
 deb-smoke arch release:
     packaging/tests/deb-smoke.sh "$(packaging/build-deb {{arch}})" {{release}} "$(packaging/version)"
 
-# Upgrade two containers from the Python version and check they find each other over mDNS.
+# Check that a waker and a sleeper, in two containers, work together.
 two-machines release:
     packaging/tests/two-machines.sh "$(packaging/build-deb amd64)" {{release}}

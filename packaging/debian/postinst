@@ -1,17 +1,6 @@
 #!/bin/sh
 set -e
 
-# 2.x served port 51339 through nginx. The service opens it itself now.
-dpkg-maintscript-helper rm_conffile /etc/nginx/sites-available/sleep-manager 3.0.0~ sleep-manager -- "$@"
-if [ -L /etc/nginx/sites-enabled/sleep-manager ]; then
-    rm -f /etc/nginx/sites-enabled/sleep-manager
-    if systemctl is-active --quiet nginx; then
-        systemctl reload nginx || true
-        # The reload returns before nginx lets go of the port.
-        sleep 2
-    fi
-fi
-
 if ! id sleep-manager > /dev/null 2>&1; then
     useradd --system --user-group --shell /bin/false --home-dir /usr/lib/sleep-manager sleep-manager
 fi

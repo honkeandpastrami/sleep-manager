@@ -24,24 +24,26 @@ sudo ethtool -s <interface> wol g                                       # withou
 
 Edit `/etc/sleep-manager/sleep-manager-config.toml`, then `sudo systemctl restart sleep-manager`. Use the same file on both machines: each one finds its role by its hostname.
 
+Settings with a default can be left out.
+
 | Key | Meaning |
 |---|---|
 | **`[common]`** | |
 | `api_key` | Secret that signs requests between the machines. Create one with `openssl rand -hex 32` |
 | `domain` | The machines call each other `name.domain`, or `name.local` (mDNS) if that doesn't resolve |
-| `port` | HTTP port, normally `51339` |
-| `default_request_timeout` | Seconds the waker waits for the sleeper to answer |
-| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 60) |
+| `port` | HTTP port (default 51339) |
+| `default_request_timeout` | Seconds the waker waits for the sleeper to answer (default 4) |
+| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 60). The waker learns it from them |
 | `heartbeat_miss_threshold` | Missed heartbeats before the sleeper counts as off (default 3) |
 | `wake_timeout` | Seconds to wait for a heartbeat after a wake (default 120) |
 | **`[waker]`** | |
 | `name` | The waker's hostname |
-| `wol_exec` | Path to `etherwake` |
+| `wol_exec` | Path to `etherwake` (default `/usr/sbin/etherwake`) |
 | **`[sleeper]`** | |
 | `name` | The sleeper's hostname |
 | `mac_address` | Where to send the Wake-on-LAN packet |
-| `systemctl_command` | Path to `systemctl` |
-| `suspend_verb`, `status_verb` | `systemctl` commands that suspend and report status |
+| `systemctl_command` | Path to `systemctl` (default `/usr/bin/systemctl`) |
+| `suspend_verb`, `status_verb` | `systemctl` commands that suspend and report status (default `suspend`, `is-system-running`) |
 
 Without [TLS](#tls), requests are signed but not encrypted, so keep the machines on a trusted LAN.
 
@@ -62,22 +64,18 @@ tls_key = "/etc/letsencrypt/live/example.com/privkey.pem"
 - Renewed certificates are picked up daily. To do it right away, have the renewal run `systemctl reload sleep-manager`.
 - Other machines must use `https://`. Plain HTTP still works through `localhost`.
 
-## Upgrade from 2.x
-
-Upgrade both machines, and restart Homebridge. A 3.x machine doesn't work with a 2.x one. Scripts that call the API from other machines have to [sign their requests](api.md#signatures).
-
 ## Troubleshoot
 
 ```bash
 journalctl -u sleep-manager -f            # logs
-curl http://localhost:51339/health        # config and role problems
+curl http://localhost:51339/health        # the role, and a missing command
 getent hosts sleeper.local                # does mDNS find the other machine?
 sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
 ```
 
+- **The service doesn't start:** the log names the wrong or missing setting.
 - **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker, or the waker refuses them. Check both logs.
 - **`curl` gets a 401 "Requests from other machines must be signed":** `X-API-Key` works only over HTTPS or through `localhost`. Use [TLS](#tls), run `curl` on the machine itself (`ssh waker curl ... http://localhost:51339/...`), or [sign the request](api.md#signatures). Its own LAN address doesn't count as `localhost`.
 - **401 "Invalid signature":** the `api_key`s differ, or the clocks are more than 60 seconds apart. The log of the machine that refused says which. Check the clock with `timedatectl`.
 - **`curl` gets "Empty reply from server":** TLS is on. Use `https://name.domain:51339`.
 - **The log says "TLS to the other machine failed":** its certificate expired, doesn't cover its `name.domain`, or comes from an authority this machine doesn't trust. The message says which.
-- **`config_compatible` is `false`:** the two config files differ.

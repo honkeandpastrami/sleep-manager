@@ -31,9 +31,9 @@ const MAX_BODY: usize = 1024 * 1024;
 pub fn run(config: &Path) -> Result<()> {
     let app = Arc::new(App::new(
         Config::load(config)?,
+        &Names::current(),
         System {
             commands: Commands::new(std::env::var_os("PATH").unwrap_or_default()),
-            names: Box::new(Names::current),
             now: Box::new(unix_time),
         },
     )?);
@@ -50,7 +50,7 @@ pub fn run(config: &Path) -> Result<()> {
     if let Some(files) = &tls {
         files.load()?;
     }
-    let port = app.config.port()?;
+    let port = app.config.common.port;
     let listener = listen(port).with_context(|| format!("cannot listen on port {port}"))?;
     tracing::info!(
         version = crate::VERSION,
@@ -134,19 +134,18 @@ async fn handle(
             private: client.private,
             api_key: text("x-api-key"),
             signature: text(auth::HEADER),
-            content_type: text("content-type"),
             body: &body,
         })
     });
     let Ok(reply) = answer.await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let mut response = Response::new(Body::from(reply.body));
+    let mut response = Response::new(Body::from(reply.body.to_string()));
     *response.status_mut() = StatusCode::from_u16(reply.status).unwrap_or_default();
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
-        HeaderValue::from_static(reply.content_type),
+        HeaderValue::from_static("application/json"),
     );
     if let Some(allow) = reply.allow {
         headers.insert(header::ALLOW, HeaderValue::from_static(allow));

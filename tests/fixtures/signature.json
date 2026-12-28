@@ -4,6 +4,6 @@
   "id": "00112233445566778899aabbccddeeff",
   "method": "POST",
   "path": "/waker/heartbeat",
-  "body": "{\"checksum\":\"0123456789abcdef\"}",
-  "header": "v1:1766822400:00112233445566778899aabbccddeeff:86cb55e1a04a960442a3c5cd7c1655aad26d364663bc0018293a17bad6576bb2"
+  "body": "{\"interval\":60.0}",
+  "header": "v1:1766822400:00112233445566778899aabbccddeeff:754b1963e10ac07ef4e22e0688728a33a06e0892f34dd8792fe4329d9ffcbb5d"
 }
