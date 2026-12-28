@@ -68,7 +68,7 @@ jobs:
           for release in bookworm trixie; do
               packaging/tests/deb-smoke.sh "$deb" "$release" "$(packaging/version)"
           done
-      - name: Upgrade two machines from the Python version
+      - name: Try a waker and a sleeper together
         if: matrix.arch == 'amd64'
         run: |
           for release in bookworm trixie; do

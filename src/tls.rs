@@ -34,8 +34,8 @@ pub struct Files {
 impl Files {
     /// The files the config names, or `None` for plain HTTP.
     pub fn configured(config: &Config) -> Result<Option<Self>> {
-        let path = |key| config.common.text(key).ok().map(PathBuf::from);
-        match (path("tls_cert"), path("tls_key")) {
+        let common = &config.common;
+        match (common.tls_cert.clone(), common.tls_key.clone()) {
             (Some(cert), Some(key)) => Ok(Some(Self { cert, key })),
             (None, None) => Ok(None),
             _ => bail!("common.tls_cert and common.tls_key need each other"),

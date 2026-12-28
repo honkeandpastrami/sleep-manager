@@ -1,90 +1,79 @@
 use super::*;
 
+/// The least a config needs, with `common` added to that section.
+pub fn minimal(common: &str) -> Config {
+    Config::parse(&minimal_text(common)).unwrap()
+}
+
+pub fn minimal_text(common: &str) -> String {
+    format!(
+        "[common]\ndomain = \"example.com\"\napi_key = \"test-key\"\n{common}\n\
+         [waker]\nname = \"waker\"\n\
+         [sleeper]\nname = \"sleeper\"\nmac_address = \"aa:bb:cc:dd:ee:ff\"\n"
+    )
+}
+
+fn error(text: &str) -> String {
+    Config::parse(text).unwrap_err().to_string()
+}
+
+const PACKAGED: &str = include_str!("../../packaging/sleep-manager-config.toml");
+
 #[test]
-fn checksums_match_the_python_version() {
-    let fixtures: Vec<Value> =
-        serde_json::from_str(include_str!("../../tests/fixtures/checksums.json")).unwrap();
-    assert!(!fixtures.is_empty());
-    for f in fixtures {
-        let text = f["config"].as_str().unwrap();
-        let config = Config::parse(text).unwrap();
-        assert_eq!(config.checksum(), f["checksum"], "{text}");
+fn defaults_are_the_packaged_values() {
+    let mut packaged = Config::parse(PACKAGED).unwrap();
+    let minimal = minimal("");
+    packaged.common.domain.clone_from(&minimal.common.domain);
+    packaged.waker.name.clone_from(&minimal.waker.name);
+    packaged.sleeper.name.clone_from(&minimal.sleeper.name);
+    assert_eq!(packaged.checksum(), minimal.checksum());
+}
+
+#[test]
+fn unknown_settings_are_ignored() {
+    let config = Config::parse(&format!("a = 1\n{}\n[b]", minimal_text("c = 2026-01-01")));
+    assert_eq!(config.unwrap().checksum(), minimal("").checksum());
+}
+
+#[test]
+fn the_checksum_covers_the_settings() {
+    let checksum = minimal("").checksum();
+    assert_eq!(checksum.len(), 16);
+    assert_ne!(minimal("port = 1").checksum(), checksum);
+    assert_ne!(minimal("wake_timeout = 1").checksum(), checksum);
+    // The same value, written another way.
+    assert_eq!(minimal("wake_timeout = 120.0").checksum(), checksum);
+    // Each machine may have its own certificate.
+    let tls = minimal("tls_cert = \"a\"\ntls_key = \"b\"");
+    assert_eq!(tls.checksum(), checksum);
+}
+
+#[test]
+fn errors_say_where() {
+    let missing = minimal_text("").replace("name = \"waker\"", "");
+    assert!(error(&missing).contains("missing field `name`"));
+    let wrong = error(&minimal_text("port = 70000"));
+    assert!(wrong.starts_with("line 4: "), "{wrong}");
+    for value in ["-1", "inf", "nan", "\"soon\""] {
+        let text = minimal_text(&format!("heartbeat_interval = {value}"));
+        assert!(Config::parse(&text).is_err(), "{value}");
     }
 }
 
 #[test]
-fn packaged_config_is_complete() {
-    let text = include_str!("../../packaging/sleep-manager-config.toml");
-    let config = Config::parse(text).unwrap();
-    assert_eq!(config.port().unwrap(), DEFAULT_PORT);
-    assert_eq!(
-        config.waker.text("wol_exec").unwrap(),
-        "/usr/sbin/etherwake"
-    );
-    assert_eq!(config.sleeper.text("suspend_verb").unwrap(), "suspend");
-}
-
-#[test]
-fn uppercase_sections_and_keys() {
-    let config = Config::parse("[COMMON]\nDOMAIN = 'example.com'").unwrap();
-    assert_eq!(config.common.text("domain").unwrap(), "example.com");
-}
-
-#[test]
-fn a_section_must_be_a_table() {
-    let error = Config::parse("common = 'nope'").unwrap_err();
-    assert_eq!(error.to_string(), "common config section must be a table");
-}
-
-#[test]
-fn values_the_checksum_cannot_cover_are_refused() {
-    for value in ["2026-01-01", "inf", "nan", "[2026-01-01]"] {
-        assert!(
-            Config::parse(&format!("[common]\nx = {value}")).is_err(),
-            "{value}"
-        );
+fn errors_never_show_the_api_key() {
+    for value in ["12345", "\"12345", "[\"12345\"]", "\"\""] {
+        let text = minimal_text("").replace("\"test-key\"", value);
+        let error = error(&text);
+        assert!(!error.contains("12345"), "{error}");
+        assert!(error.starts_with("line 3: "), "{error}");
     }
-}
-
-#[test]
-fn port() {
-    let port = |text: &str| Config::parse(text).unwrap().port();
-    assert_eq!(port("").unwrap(), 51339);
-    assert_eq!(port("[common]\nport = 8080").unwrap(), 8080);
-    assert_eq!(port("[common]\nport = '8080'").unwrap(), 8080);
-    assert!(port("[common]\nport = 70000").is_err());
-}
-
-#[test]
-fn numbers() {
-    let config = Config::parse("[common]\na = 5\nb = ' 1.5 '\nc = true\nd = 'x'").unwrap();
-    let number = |key| config.common.number_or(key, 9.0).ok();
-    assert_eq!(number("a"), Some(5.0));
-    assert_eq!(number("b"), Some(1.5));
-    assert_eq!(number("c"), Some(1.0));
-    assert_eq!(number("d"), None);
-    assert_eq!(number("missing"), Some(9.0));
-}
-
-#[test]
-fn a_missing_key_is_named() {
-    let config = Config::default();
-    assert_eq!(config.waker.text("name"), Err(MissingKey("name")));
 }
 
 #[test]
 fn weak_api_keys() {
-    let packaged = include_str!("../../packaging/sleep-manager-config.toml");
-    assert!(Config::parse(packaged).unwrap().weak_api_key());
-    assert!(Config::default().weak_api_key());
-    let with = |key: &str| Config::parse(&format!("[common]\napi_key = \"{key}\"")).unwrap();
-    assert!(with("test-key").weak_api_key());
-    assert!(!with(&"0123456789abcdef".repeat(4)).weak_api_key());
-}
-
-#[test]
-fn certificate_paths_are_not_in_the_checksum() {
-    let plain = Config::parse("[common]\nport = 1").unwrap();
-    let tls = Config::parse("[common]\nport = 1\ntls_cert = \"a\"\ntls_key = \"b\"").unwrap();
-    assert_eq!(plain.checksum(), tls.checksum());
+    assert!(Config::parse(PACKAGED).unwrap().weak_api_key());
+    assert!(minimal("").weak_api_key());
+    let long = minimal_text("").replace("test-key", &"0123456789abcdef".repeat(4));
+    assert!(!Config::parse(&long).unwrap().weak_api_key());
 }

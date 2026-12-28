@@ -6,20 +6,19 @@ On the machine itself, send the API key:
 curl -H "X-API-Key: your-api-key" http://localhost:51339/waker/status
 ```
 
-From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [sign the request](#signatures). `/` and `/health` need neither. Each machine only has its own role's endpoints.
+From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [sign the request](#signatures). `/health` needs neither. Each machine only has its own role's endpoints.
 
 | Endpoint | What it does |
 |---|---|
-| `GET /` | Plain-text welcome |
-| `GET /health` | Always 200. `status` is `healthy` or `unhealthy`, and `config.errors` says why |
+| `GET /health` | Always 200. `status` is `healthy` or `unhealthy`, and `error` says why |
 | `GET /waker/wake` | Sends the Wake-on-LAN packet |
 | `GET /waker/suspend` | Asks the sleeper to suspend |
 | `GET /waker/status` | The sleeper's state, without contacting it |
-| `GET /waker/config` | The `[waker]` settings and `config_checksum` |
+| `GET /waker/config` | All settings but the API key and the TLS paths, and `config_checksum` |
 | `POST /waker/heartbeat` | The sleeper reports it's awake: `{"checksum": "..."}` |
 | `GET /sleeper/suspend` | Suspends the sleeper a few seconds after answering |
 | `GET /sleeper/status` | `systemctl is-system-running`. A 500 for anything but `running` |
-| `GET /sleeper/config` | All settings, with the API key hidden, and `config_checksum` |
+| `GET /sleeper/config` | The same as `/waker/config` |
 
 ## Status
 
@@ -46,7 +45,7 @@ After a suspend, heartbeats are ignored for two `heartbeat_interval`s, so a late
 {"op": "suspend", "sleeper_status": "down", "error": "Sleeper machine is not reachable", "details": "Request to sleeper timed out"}
 ```
 
-On success it has `sleeper_response` instead.
+On success it has `sleeper_response` instead, with the `url` that answered and its answer in `json`.
 
 ## Signatures
 
@@ -65,13 +64,12 @@ Answers aren't signed, and only [TLS](setup.md#tls) encrypts anything.
 ## Errors
 
 ```json
-{"error": {"type": "SystemCommandError", "message": "Wake command failed", "details": {}}}
+{"error": {"type": "CommandFailed", "message": "Command failed"}}
 ```
 
 | `type` | HTTP status | Meaning |
 |---|---|---|
-| `SleepManagerError` | 401 | Missing or wrong API key or signature. The log has the cause |
+| `Unauthorized` | 401 | Missing or wrong API key or signature. The log has the cause |
 | `NotFound` | 404 | No such endpoint on this machine |
-| `ConfigurationError` | 500 | A setting is missing |
-| `SystemCommandError` | 500 | `etherwake` or `systemctl` failed |
-| `UnexpectedError` | 500 | Anything else, a wrong HTTP method included. The log has the cause |
+| `MethodNotAllowed` | 405 | Wrong HTTP method. The `Allow` header has the right one |
+| `CommandFailed` | 500 | `etherwake` or `systemctl` failed. The log has the cause |

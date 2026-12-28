@@ -17,7 +17,7 @@ use crate::{auth, tls};
 pub struct Peer {
     pub name: String,
     pub domain: String,
-    pub port: String,
+    pub port: u16,
     pub api_key: String,
     /// Whom to trust to vouch for the peer over HTTPS. `None` for plain HTTP.
     pub ca_bundle: Option<PathBuf>,

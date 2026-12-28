@@ -3,6 +3,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, IsCa, KeyPair};
 
 use super::*;
+use crate::config::tests::{minimal, minimal_text};
 
 /// A directory of its own for each test, with a certificate for `name`, its
 /// key, and the authority that vouches for it.
@@ -47,7 +48,7 @@ impl TestCertificate {
     fn config(&self) -> PathBuf {
         let path = self.directory.join("config.toml");
         let (cert, key) = (self.files.cert.display(), self.files.key.display());
-        let text = format!("[common]\ntls_cert = \"{cert}\"\ntls_key = \"{key}\"");
+        let text = minimal_text(&format!("tls_cert = \"{cert}\"\ntls_key = \"{key}\""));
         fs::write(&path, text).unwrap();
         path
     }
@@ -61,11 +62,11 @@ impl Drop for TestCertificate {
 
 #[test]
 fn both_settings_or_none() {
-    let files = |text: &str| Files::configured(&Config::parse(text).unwrap());
+    let files = |text: &str| Files::configured(&minimal(text));
     assert_eq!(files("").unwrap(), None);
-    assert!(files("[common]\ntls_cert = \"a\"").is_err());
-    assert!(files("[common]\ntls_key = \"b\"").is_err());
-    let both = files("[common]\ntls_cert = \"a\"\ntls_key = \"b\"").unwrap();
+    assert!(files("tls_cert = \"a\"").is_err());
+    assert!(files("tls_key = \"b\"").is_err());
+    let both = files("tls_cert = \"a\"\ntls_key = \"b\"").unwrap();
     assert_eq!(both.unwrap().cert, Path::new("a"));
 }
 
@@ -105,6 +106,6 @@ fn copies_are_private_and_replaced() {
 fn nothing_to_copy_without_tls() {
     let test = TestCertificate::new("plain", "example.com");
     let config = test.directory.join("config.toml");
-    fs::write(&config, "[common]\nport = 1").unwrap();
+    fs::write(&config, minimal_text("")).unwrap();
     copy_certificates(&config, Path::new("/nonexistent")).unwrap();
 }

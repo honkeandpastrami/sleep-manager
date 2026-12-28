@@ -8,16 +8,16 @@ One Rust binary for both machines, plus a JavaScript Homebridge plugin in the sa
 just check                      # format, lints, licenses, shell scripts, tests
 just deb amd64                  # build a package: amd64, armhf or arm64
 just deb-smoke armhf bookworm   # build one, install and run it in a Debian container
-just two-machines trixie        # upgrade a waker and a sleeper from 2.5.7 in containers
+just two-machines trixie        # a waker and a sleeper together, in containers
 ```
 
 Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for armhf and arm64.
 
 ## Hard rules
 
-- The API and the config file are contracts: the Homebridge plugin, scripts and config files in use depend on them. `tests/fixtures/` holds requests and answers recorded from the last Python version, 2.5.7. Change a fixture only for an intended API change. `signature.json` is an example that the service and the plugin are both tested with.
-- The config checksum hashes JSON exactly as Python writes it (`src/pyjson.rs`). Two machines with the same settings must get the same checksum, whatever their versions.
-- All endpoints except `GET /` and `GET /health` require a signature made with `common.api_key` ([docs/api.md](docs/api.md#signatures)), or the key itself from localhost or over TLS. Never send the key over plain HTTP to another machine.
+- The API and the config file are contracts: the Homebridge plugin, scripts and config files in use depend on them. Change them only on purpose, together with everything that reads them.
+- The service and the plugin must sign alike. Both are tested with `tests/fixtures/signature.json`.
+- All endpoints except `GET /health` require a signature made with `common.api_key` ([docs/api.md](docs/api.md#signatures)), or the key itself from localhost or over TLS. Never send the key over plain HTTP to another machine.
 - Never log `api_key`, the `X-API-Key` and `X-Signature` headers, full request headers or the full config. Redact MAC addresses in logs.
 - Never log or loosen permissions on the TLS key. `copy-certificates` runs as root in a directory that the service can write to, so it must not follow links there.
 - Return generic error messages to clients and log the detail.

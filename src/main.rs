@@ -6,7 +6,6 @@ mod heartbeat;
 mod host;
 mod listener;
 mod peer;
-mod pyjson;
 mod serve;
 mod state;
 mod tls;

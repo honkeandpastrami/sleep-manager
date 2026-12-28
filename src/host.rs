@@ -5,7 +5,7 @@ use std::net::{IpAddr, ToSocketAddrs};
 
 use anyhow::{Result, bail};
 
-use crate::config::{Config, Section};
+use crate::config::Config;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Role {
@@ -63,16 +63,12 @@ fn full_name(hostname: &str) -> Option<String> {
 /// The role whose `name`, alone or with `common.domain`, is one of ours.
 pub fn role(config: &Config, names: &Names) -> Result<Role> {
     let ours = names.all();
-    let matches = |section: &Section| {
-        let Some(name) = section.text("name").ok().filter(|n| !n.is_empty()) else {
-            return false;
-        };
+    let domain = config.common.domain.to_lowercase();
+    let matches = |name: &str| {
         let name = name.to_lowercase();
-        let domain = config.common.text("domain").unwrap_or_default();
-        ours.contains(&name)
-            || (!domain.is_empty() && ours.contains(&format!("{name}.{}", domain.to_lowercase())))
+        ours.contains(&name) || ours.contains(&format!("{name}.{domain}"))
     };
-    match (matches(&config.waker), matches(&config.sleeper)) {
+    match (matches(&config.waker.name), matches(&config.sleeper.name)) {
         (true, false) => Ok(Role::Waker),
         (false, true) => Ok(Role::Sleeper),
         (both, _) => bail!(

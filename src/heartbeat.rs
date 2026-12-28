@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow};
 use serde_json::{Value, json};
 
 use crate::api::App;
@@ -13,15 +12,10 @@ use crate::peer::Peer;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Sends heartbeats for as long as the process runs, the first one after a
-/// full interval. A config without what they need stops only the heartbeats.
+/// full interval.
 pub fn start(app: &Arc<App>) {
-    let (interval, waker) = match settings(app) {
-        Ok(settings) => settings,
-        Err(e) => {
-            tracing::error!("no heartbeats: {e:#}");
-            return;
-        }
-    };
+    let interval = Duration::from_secs_f64(app.config.common.heartbeat_interval);
+    let waker = app.peer(&app.config.waker.name, TIMEOUT);
     tracing::info!("sending a heartbeat to {} every {interval:?}", waker.name);
     let checksum = app.checksum().to_owned();
     thread::spawn(move || {
@@ -30,15 +24,6 @@ pub fn start(app: &Arc<App>) {
             send(&waker, &checksum);
         }
     });
-}
-
-fn settings(app: &App) -> Result<(Duration, Peer)> {
-    let interval = app.config.common.number_or("heartbeat_interval", 60.0)?;
-    let interval = Duration::try_from_secs_f64(interval).context("invalid heartbeat_interval")?;
-    let waker = app
-        .peer(&app.config.waker, TIMEOUT)
-        .map_err(|missing| anyhow!("missing {}", missing.0))?;
-    Ok((interval, waker))
 }
 
 fn send(waker: &Peer, checksum: &str) {
