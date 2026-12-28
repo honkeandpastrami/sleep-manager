@@ -58,7 +58,7 @@ tls_key = "/etc/letsencrypt/live/example.com/privkey.pem"
 - Each certificate must cover its machine's `name.domain` and come from an authority the other machine trusts, such as Let's Encrypt.
 - The paths may differ between the machines.
 - The files can stay readable by root only.
-- The other machine's certificate is checked against `name.domain`, even when it's found through `name.local`.
+- mDNS still works between the machines: `name.local` only gives the IP address, and the certificate is checked against `name.domain`. In `curl` and Homebridge, use `https://name.domain`, because no certificate covers `name.local`.
 - Renewed certificates are picked up daily. To do it right away, have the renewal run `systemctl reload sleep-manager`.
 - Other machines must use `https://`. Plain HTTP still works through `localhost`.
 
