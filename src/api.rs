@@ -3,7 +3,7 @@
 //! Its answers are the Python version's, byte for byte. `tests/fixtures/api.json`
 //! holds the recordings. That includes the odd ones: a wrong method is a 500,
 //! and HEAD does what GET does. Only authentication changed: a request from
-//! another machine must be signed (`auth.rs`).
+//! another machine must be signed (`auth.rs`) or use TLS.
 
 mod sleeper;
 mod waker;
@@ -21,6 +21,7 @@ use crate::host::{self, Names, Role};
 use crate::peer::Peer;
 use crate::pyjson;
 use crate::state::{Settings, Sleeper};
+use crate::tls;
 
 /// What the API needs from the machine it runs on.
 pub struct System {
@@ -42,8 +43,8 @@ pub struct App {
 pub struct Request<'a> {
     pub method: &'a str,
     pub path: &'a str,
-    /// Whether it comes from this machine, over the loopback interface.
-    pub local: bool,
+    /// Whether it comes from this machine or over TLS.
+    pub private: bool,
     pub api_key: Option<&'a str>,
     pub signature: Option<&'a str>,
     pub content_type: Option<&'a str>,
@@ -127,6 +128,7 @@ impl App {
             domain: common.text("domain")?,
             port: common.text("port")?,
             api_key: common.text("api_key")?,
+            ca_bundle: common.get("tls_cert").map(|_| tls::CA_BUNDLE.into()),
             timeout,
         })
     }
@@ -163,7 +165,7 @@ impl App {
         Ok(json_reply(200, &handler(self, request)?))
     }
 
-    /// A signature, or the API key itself when it doesn't cross the network.
+    /// A signature, or the API key itself when nobody can read it on the way.
     fn authorize(&self, request: &Request) -> Result<(), Error> {
         let key = self.config.common.get("api_key").and_then(Value::as_str);
         let key = key.filter(|key| !key.is_empty());
@@ -182,7 +184,7 @@ impl App {
                     Error::Unauthorized("Invalid signature")
                 });
         }
-        if !request.local {
+        if !request.private {
             return Err(Error::Unauthorized(
                 "Requests from other machines must be signed",
             ));

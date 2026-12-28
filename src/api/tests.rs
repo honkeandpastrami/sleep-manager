@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -28,14 +28,18 @@ fn upstream(answer: Value) -> u16 {
                 let body = answer["body"].as_str().unwrap();
                 (answer["status"].clone(), body, answer["location"].as_str())
             };
-            thread::sleep(Duration::from_secs(answer["delay"].as_u64().unwrap_or(0)));
+            if answer["delay"].is_u64() {
+                // Too slow to answer: it waits until the client gives up.
+                let _ = stream.read_to_end(&mut Vec::new());
+                continue;
+            }
             let location = location.map_or(String::new(), |l| format!("Location: {l}\r\n"));
             let length = body.len();
-            // The client may have given up waiting.
-            let _ = write!(
+            write!(
                 stream,
                 "HTTP/1.1 {status} X\r\n{location}Content-Length: {length}\r\nConnection: close\r\n\r\n{body}"
-            );
+            )
+            .unwrap();
         }
     });
     port
@@ -88,7 +92,7 @@ fn replay(scenario: &Value) {
         let reply = app.handle(&Request {
             method,
             path: step["path"].as_str().unwrap(),
-            local: true,
+            private: true,
             api_key: header("x-api-key"),
             signature: None,
             content_type: header("content-type"),
@@ -138,11 +142,11 @@ fn other_machines_must_sign() {
         },
     )
     .unwrap();
-    let ask = |path, local, api_key, signature: Option<&str>| {
+    let ask = |path, private, api_key, signature: Option<&str>| {
         let request = Request {
             method: "GET",
             path,
-            local,
+            private,
             api_key,
             signature,
             content_type: None,

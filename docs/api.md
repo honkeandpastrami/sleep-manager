@@ -6,7 +6,7 @@ On the machine itself, send the API key:
 curl -H "X-API-Key: your-api-key" http://localhost:51339/waker/status
 ```
 
-From other machines, [sign the request](#signatures) instead. `/` and `/health` need neither. Each machine only has its own role's endpoints.
+From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [sign the request](#signatures). `/` and `/health` need neither. Each machine only has its own role's endpoints.
 
 | Endpoint | What it does |
 |---|---|
@@ -60,7 +60,7 @@ X-Signature: v1:TIMESTAMP:ID:SIGNATURE
 - `ID`: up to 64 random characters, new for each request. Each signature works once.
 - `SIGNATURE`: the hex HMAC-SHA256, with `api_key` as the key, of `v1`, `TIMESTAMP`, `ID`, the method and the path, each followed by a line feed, and then the body.
 
-Answers aren't signed, and nothing is encrypted.
+Answers aren't signed, and only [TLS](setup.md#tls) encrypts anything.
 
 ## Errors
 

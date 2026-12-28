@@ -43,7 +43,24 @@ Edit `/etc/sleep-manager/sleep-manager-config.toml`, then `sudo systemctl restar
 | `systemctl_command` | Path to `systemctl` |
 | `suspend_verb`, `status_verb` | `systemctl` commands that suspend and report status |
 
-Requests between the machines are signed but not encrypted, so keep them on a trusted LAN.
+Without [TLS](#tls), requests are signed but not encrypted, so keep the machines on a trusted LAN.
+
+### TLS
+
+Optional, and off by default. It encrypts requests and proves which machine answers. `api_key` is still what authorizes the caller. To turn it on, add to `[common]` on both machines, then restart both:
+
+```toml
+tls_cert = "/etc/letsencrypt/live/example.com/fullchain.pem"
+tls_key = "/etc/letsencrypt/live/example.com/privkey.pem"
+```
+
+- Turn it on at both machines or at neither. They don't need the same certificate: each can have its own, or they can share one, such as a wildcard.
+- Each certificate must cover its machine's `name.domain` and come from an authority the other machine trusts, such as Let's Encrypt.
+- The paths may differ between the machines.
+- The files can stay readable by root only.
+- mDNS still works between the machines: `name.local` only gives the IP address, and the certificate is checked against `name.domain`. In `curl` and Homebridge, use `https://name.domain`, because no certificate covers `name.local`.
+- Renewed certificates are picked up daily. To do it right away, have the renewal run `systemctl reload sleep-manager`.
+- Other machines must use `https://`. Plain HTTP still works through `localhost`.
 
 ## Upgrade from 2.x
 
@@ -59,6 +76,8 @@ sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
 ```
 
 - **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker, or the waker refuses them. Check both logs.
-- **`curl` gets a 401 "Requests from other machines must be signed":** `X-API-Key` works only through `localhost`. Run `curl` on the machine itself (`ssh waker curl ... http://localhost:51339/...`), or [sign the request](api.md#signatures). Its own LAN address doesn't count as `localhost`.
+- **`curl` gets a 401 "Requests from other machines must be signed":** `X-API-Key` works only over HTTPS or through `localhost`. Use [TLS](#tls), run `curl` on the machine itself (`ssh waker curl ... http://localhost:51339/...`), or [sign the request](api.md#signatures). Its own LAN address doesn't count as `localhost`.
 - **401 "Invalid signature":** the `api_key`s differ, or the clocks are more than 60 seconds apart. The log of the machine that refused says which. Check the clock with `timedatectl`.
+- **`curl` gets "Empty reply from server":** TLS is on. Use `https://name.domain:51339`.
+- **The log says "TLS to the other machine failed":** its certificate expired, doesn't cover its `name.domain`, or comes from an authority this machine doesn't trust. The message says which.
 - **`config_compatible` is `false`:** the two config files differ.

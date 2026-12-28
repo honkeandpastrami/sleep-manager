@@ -59,6 +59,10 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
         exec 3<&-
     }
     sed -i "s/\"waker_url\"/\"$(hostname)\"/" $config
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 \
+        -subj /CN=localhost -keyout /tmp/key.pem -out /tmp/cert.pem 2> /dev/null
+    chown $name /tmp/key.pem
+    sed -i "/^\[common\]/a tls_cert = \"/tmp/cert.pem\"\ntls_key = \"/tmp/key.pem\"" $config
     runuser -u $name -- $name &
     for _ in $(seq 60); do
         if health 2> /dev/null | grep -q "\"role\":\"waker\",\"valid\":true},\"status\":\"healthy\""; then
@@ -67,8 +71,11 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
         fi
         sleep 1
     done
-    kill $!
     test "${ok:-}" = 1
+    printf "GET /health HTTP/1.0\r\n\r\n" |
+        openssl s_client -quiet -verify_return_error -CAfile /tmp/cert.pem \
+            -connect localhost:51339 2> /dev/null | grep -q "\"status\":\"healthy\""
+    kill $!
 
     apt-get purge -yq $name
     test ! -e /usr/bin/$name

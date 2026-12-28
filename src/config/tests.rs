@@ -81,3 +81,10 @@ fn weak_api_keys() {
     assert!(with("test-key").weak_api_key());
     assert!(!with(&"0123456789abcdef".repeat(4)).weak_api_key());
 }
+
+#[test]
+fn certificate_paths_are_not_in_the_checksum() {
+    let plain = Config::parse("[common]\nport = 1").unwrap();
+    let tls = Config::parse("[common]\nport = 1\ntls_cert = \"a\"\ntls_key = \"b\"").unwrap();
+    assert_eq!(plain.checksum(), tls.checksum());
+}

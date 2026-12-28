@@ -46,10 +46,13 @@ impl Config {
     }
 
     /// Identifies this configuration to the other machine: two machines with
-    /// the same settings have the same checksum, whatever the key order.
+    /// the same settings have the same checksum, whatever the key order. The
+    /// certificate's paths don't count: each machine may have its own.
     pub fn checksum(&self) -> String {
+        let mut common = self.common.0.clone();
+        common.retain(|key, _| !matches!(key.as_str(), "tls_cert" | "tls_key"));
         let all = json!({
-            "common": self.common.0,
+            "common": common,
             "waker": self.waker.0,
             "sleeper": self.sleeper.0,
         });

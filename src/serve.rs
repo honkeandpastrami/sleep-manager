@@ -1,7 +1,7 @@
 //! The long-running service: the HTTP server and the periodic work.
 
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
-use std::path::Path;
+use std::net::{Ipv4Addr, Ipv6Addr, TcpListener};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use std::{io, thread};
@@ -20,6 +20,8 @@ use crate::commands::Commands;
 use crate::config::Config;
 use crate::heartbeat;
 use crate::host::{Names, Role};
+use crate::listener::{Client, Connections};
+use crate::tls;
 
 const TIMEOUT_CHECK: Duration = Duration::from_secs(10);
 
@@ -38,12 +40,23 @@ pub fn run(config: &Path) -> Result<()> {
     if app.config.weak_api_key() {
         tracing::warn!("common.api_key is easy to guess, set a long random one");
     }
+    let tls = tls::Files::configured(&app.config)?.map(|files| {
+        // Set by systemd, which has made the copies.
+        match std::env::var_os("RUNTIME_DIRECTORY") {
+            Some(directory) => tls::Files::copies(&PathBuf::from(directory)),
+            None => files,
+        }
+    });
+    if let Some(files) = &tls {
+        files.load()?;
+    }
     let port = app.config.port()?;
     let listener = listen(port).with_context(|| format!("cannot listen on port {port}"))?;
     tracing::info!(
         version = crate::VERSION,
         role = app.role.as_str(),
         port,
+        tls = tls.is_some(),
         "started"
     );
     match app.role {
@@ -51,10 +64,10 @@ pub fn run(config: &Path) -> Result<()> {
         Role::Sleeper => heartbeat::start(&app),
     }
     tokio::runtime::Builder::new_current_thread()
-        .enable_io()
+        .enable_all()
         .build()
         .context("cannot start the async runtime")?
-        .block_on(serve(listener, app))
+        .block_on(serve(listener, tls, app))
 }
 
 fn unix_time() -> f64 {
@@ -83,7 +96,7 @@ fn check_timeouts(app: Arc<App>) {
     });
 }
 
-async fn serve(listener: TcpListener, app: Arc<App>) -> Result<()> {
+async fn serve(listener: TcpListener, tls: Option<tls::Files>, app: Arc<App>) -> Result<()> {
     let mut terminate = signal(SignalKind::terminate()).context("cannot handle SIGTERM")?;
     let mut interrupt = signal(SignalKind::interrupt()).context("cannot handle SIGINT")?;
     let stop = async move {
@@ -94,8 +107,9 @@ async fn serve(listener: TcpListener, app: Arc<App>) -> Result<()> {
         tracing::info!("shutting down");
     };
     let router = Router::new().fallback(handle).with_state(app);
-    let router = router.into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(tokio::net::TcpListener::from_std(listener)?, router)
+    let router = router.into_make_service_with_connect_info::<Client>();
+    let listener = tokio::net::TcpListener::from_std(listener)?;
+    axum::serve(Connections::new(listener, tls)?, router)
         .with_graceful_shutdown(stop)
         .await
         .context("HTTP server failed")
@@ -105,7 +119,7 @@ async fn serve(listener: TcpListener, app: Arc<App>) -> Result<()> {
 /// seconds.
 async fn handle(
     State(app): State<Arc<App>>,
-    ConnectInfo(client): ConnectInfo<SocketAddr>,
+    ConnectInfo(client): ConnectInfo<Client>,
     request: Request,
 ) -> Response {
     let (head, body) = request.into_parts();
@@ -117,8 +131,7 @@ async fn handle(
         app.handle(&api::Request {
             method: head.method.as_str(),
             path: head.uri.path(),
-            // IPv4 clients have addresses like ::ffff:127.0.0.1 here.
-            local: client.ip().to_canonical().is_loopback(),
+            private: client.private,
             api_key: text("x-api-key"),
             signature: text(auth::HEADER),
             content_type: text("content-type"),

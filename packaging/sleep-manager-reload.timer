@@ -1,0 +1,11 @@
+[Unit]
+Description=Check daily for a renewed TLS certificate for Sleep Manager
+Documentation=https://github.com/honkeandpastrami/sleep-manager
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -4,15 +4,17 @@ mod commands;
 mod config;
 mod heartbeat;
 mod host;
+mod listener;
 mod peer;
 mod pyjson;
 mod serve;
 mod state;
+mod tls;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 /// This build's version. Releases set `SLEEP_MANAGER_VERSION` from the release
 /// tag (packaging/version). Other builds report Cargo.toml's 0.0.0.
@@ -29,12 +31,28 @@ struct Cli {
     /// Configuration file
     #[arg(long, value_name = "PATH", env = "SLEEP_MANAGER_CONFIG_PATH", default_value = config::DEFAULT_PATH)]
     config: PathBuf,
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Copy the TLS certificate and key to where the service can read them.
+    /// systemd runs this as root
+    CopyCertificates {
+        #[arg(value_name = "DIRECTORY", env = "RUNTIME_DIRECTORY")]
+        to: PathBuf,
+    },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     init_logging();
-    match serve::run(&cli.config) {
+    let result = match cli.command {
+        None => serve::run(&cli.config),
+        Some(Command::CopyCertificates { to }) => tls::copy_certificates(&cli.config, &to),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("{e:#}");

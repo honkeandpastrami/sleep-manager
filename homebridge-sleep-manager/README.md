@@ -25,6 +25,8 @@ Add to `accessories` in Homebridge's `config.json`:
 
 `api_key` is `common.api_key` from the sleep-manager config. The plugin signs requests with it, so this machine needs NTP.
 
+With [TLS](../docs/setup.md#tls), `waker_url` is `https://name.domain:51339`, or still `http://localhost:51339` on the waker itself.
+
 Optional:
 
 - `poll_interval`: seconds between status checks (default 30).
