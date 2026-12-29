@@ -8,6 +8,7 @@ use rustls::ServerConfig;
 use rustls::crypto::{CryptoProvider, aws_lc_rs};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 
@@ -25,6 +26,13 @@ pub struct Files {
     pub key: PathBuf,
 }
 
+/// What the files hold. Not `Debug`, to keep the key out of logs.
+#[derive(Deserialize, Serialize)]
+pub struct Pem {
+    cert: String,
+    key: String,
+}
+
 impl Files {
     /// The files the config names, or `None` for plain HTTP.
     pub fn configured(config: &Config) -> Result<Option<Self>> {
@@ -36,13 +44,26 @@ impl Files {
         }
     }
 
-    /// Reads the files. Fails if they don't belong together.
-    pub fn load(&self) -> Result<Arc<ServerConfig>> {
-        let read = |path: &Path| format!("cannot read {}", path.display());
-        let chain = CertificateDer::pem_file_iter(&self.cert)
-            .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-            .with_context(|| read(&self.cert))?;
-        let key = PrivateKeyDer::from_pem_file(&self.key).with_context(|| read(&self.key))?;
+    /// Only the helper can count on being allowed to.
+    pub fn read(&self) -> Result<Pem> {
+        let read = |path: &Path| {
+            std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))
+        };
+        Ok(Pem {
+            cert: read(&self.cert)?,
+            key: read(&self.key)?,
+        })
+    }
+}
+
+impl Pem {
+    /// Fails if the certificate and the key don't belong together.
+    pub fn server_config(&self) -> Result<Arc<ServerConfig>> {
+        let chain = CertificateDer::pem_slice_iter(self.cert.as_bytes())
+            .collect::<Result<Vec<_>, _>>()
+            .context("common.tls_cert is not a PEM certificate")?;
+        let key = PrivateKeyDer::from_pem_slice(self.key.as_bytes())
+            .context("common.tls_key is not a PEM key")?;
         let config = ServerConfig::builder_with_provider(provider())
             .with_safe_default_protocol_versions()?
             .with_no_client_auth()

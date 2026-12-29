@@ -29,6 +29,7 @@ impl Machine {
         let clock = Arc::new(AtomicU64::new(1_000_000));
         let time = clock.clone();
         let system = System {
+            helper: crate::helper::tests::start(config.clone()),
             commands: Commands::new("tests/fixtures/bin:/usr/bin:/bin".into()),
             #[allow(clippy::cast_precision_loss)]
             now: Box::new(move || time.load(Ordering::Relaxed) as f64),

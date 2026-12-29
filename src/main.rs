@@ -3,6 +3,7 @@ mod auth;
 mod commands;
 mod config;
 mod heartbeat;
+mod helper;
 mod host;
 mod listener;
 mod peer;
@@ -10,10 +11,10 @@ mod serve;
 mod state;
 mod tls;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 /// This build's version. Releases set `SLEEP_MANAGER_VERSION` from the release
 /// tag (packaging/version). Other builds report Cargo.toml's 0.0.0.
@@ -30,15 +31,43 @@ struct Cli {
     /// Configuration file
     #[arg(long, value_name = "PATH", env = "SLEEP_MANAGER_CONFIG_PATH", default_value = config::DEFAULT_PATH)]
     config: PathBuf,
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Does one privileged operation for the service. systemd runs it as root
+    Helper,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if let Some(Command::Helper) = cli.command {
+        return help(&cli.config);
+    }
     init_logging();
     match serve::run(&cli.config) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("{e:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Without the usual logging, because stdout is the connection to the service.
+fn help(config: &Path) -> ExitCode {
+    let answered = helper::answer(
+        std::io::stdin(),
+        std::io::stdout(),
+        || config::Config::load(config),
+        &commands::Commands::from_env(),
+    );
+    match answered {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e:#}");
             ExitCode::FAILURE
         }
     }

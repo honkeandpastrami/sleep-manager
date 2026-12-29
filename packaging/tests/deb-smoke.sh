@@ -3,8 +3,9 @@
 #
 #   packaging/tests/deb-smoke.sh DEB bookworm|trixie [VERSION]
 #
-# Installs the package with apt, checks its files and what its postinst does,
-# runs the service as its own user until /health answers, then purges it.
+# Installs the package with apt over a stand-in for 4.0.1, checks its files and
+# what its scripts do, runs the service as its own user and its helper as root
+# until /health answers, then purges it.
 # An armhf or arm64 package needs qemu-user registered with binfmt_misc.
 # Uses port 51339 on the host.
 # Uses docker unless CONTAINER is set (e.g. CONTAINER=podman).
@@ -32,13 +33,22 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     printf "#!/bin/sh\n" | tee /opt/homebridge/bin/homebridge > /opt/homebridge/bin/node
     chmod +x /opt/homebridge/bin/*
 
+    # Up to 4.0.1, the package had a sudoers file.
+    mkdir -p /tmp/old/DEBIAN /tmp/old/etc/sudoers.d
+    printf "Package: sleep-manager\nVersion: 4.0.1\nArchitecture: all\nMaintainer: test\nDescription: test\n" \
+        > /tmp/old/DEBIAN/control
+    echo /etc/sudoers.d/sleep-manager | tee /tmp/old/DEBIAN/conffiles > /tmp/old/etc/sudoers.d/sleep-manager
+    dpkg-deb -b /tmp/old /old.deb
+    dpkg -i /old.deb
+    test -e /etc/sudoers.d/sleep-manager
+
     apt-get update -q
     apt-get install -yq --no-install-recommends /tmp/*.deb
     name=sleep-manager
     config=/etc/$name/$name-config.toml
     test "$(stat -c "%a %U %G" $config)" = "640 root $name"
-    test "$(stat -c %a /etc/sudoers.d/$name)" = 440
-    visudo -c > /dev/null
+    test -z "$(ls /etc/sudoers.d/$name* 2> /dev/null)"
+    test -e /etc/systemd/system/sockets.target.wants/$name-helper.socket
     grep -q "^hosts:.*mdns" /etc/nsswitch.conf
     plugin=/usr/lib/$name/homebridge-$name
     grep -q "^install --prefix /var/lib/homebridge $plugin$" /tmp/npm-call
@@ -59,12 +69,21 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 \
         -subj /CN=localhost -keyout /tmp/key.pem -out /tmp/cert.pem 2> /dev/null
     sed -i "/^\[common\]/a tls_cert = \"/tmp/cert.pem\"\ntls_key = \"/tmp/key.pem\"" $config
-    # It must not start with a key that it cannot read.
-    chown root:root /tmp/key.pem
     chmod 600 /tmp/key.pem
+    # systemd does this on a real machine.
+    systemd-socket-activate --accept --inetd -l /run/$name-helper.sock $name helper &
+    helper=$!
+    for _ in $(seq 60); do
+        test -S /run/$name-helper.sock && break
+        sleep 1
+    done
+    chown $name /run/$name-helper.sock
+    # It must not start without its key.
+    mv /tmp/key.pem /tmp/moved.pem
     if timeout 60 runuser -u $name -- $name > /tmp/refused.log 2>&1; then exit 1; fi
     grep "cannot read /tmp/key.pem" /tmp/refused.log
-    chown $name /tmp/key.pem
+    # Only root can read the key.
+    mv /tmp/moved.pem /tmp/key.pem
     runuser -u $name -- $name &
     for _ in $(seq 60); do
         if health 2> /dev/null | grep -q "\"role\":\"waker\",\"status\":\"healthy\""; then
@@ -77,7 +96,7 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     printf "GET /health HTTP/1.0\r\n\r\n" |
         openssl s_client -quiet -verify_return_error -CAfile /tmp/cert.pem \
             -connect localhost:51339 2> /dev/null | grep -q "\"status\":\"healthy\""
-    kill $!
+    kill $! $helper
 
     apt-get purge -yq $name
     test ! -e /usr/bin/$name

@@ -6,7 +6,8 @@
 #
 # Checks that the machines find each other over mDNS, since their configured
 # domain resolves nowhere, that they sign their requests, that they use TLS and
-# pick up renewed certificates. For an amd64 package. Needs docker.
+# pick up renewed certificates, and that the sleeper may do what needs root.
+# For an amd64 package. Needs docker.
 
 set -euo pipefail
 
@@ -24,7 +25,7 @@ cleanup() {
     if [ "$status" != 0 ]; then
         for machine in "$waker" "$sleeper"; do
             echo "--- $machine"
-            docker exec "$machine" journalctl --no-pager -u sleep-manager -u avahi-daemon 2>&1 | tail -n 40 || true
+            docker exec "$machine" journalctl --no-pager -u 'sleep-manager*' -u avahi-daemon 2>&1 | tail -n 40 || true
         done
     fi
     docker rm -f "$waker" "$sleeper" "$id-setup" > /dev/null 2>&1 || true
@@ -55,7 +56,7 @@ suspend_verb = "is-system-running"
 status_verb = "is-system-running"
 TOML
 
-# TLS: an authority, and certificates that the service can read.
+# TLS: an authority, and certificates that only root can read.
 sed '/^\[common\]/a tls_cert = "/etc/sleep-manager-tls/cert.pem"\ntls_key = "/etc/sleep-manager-tls/key.pem"' "$work/config.toml" > "$work/config-tls.toml"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 \
     -subj "/CN=Test CA" -keyout "$work/ca.key" -out "$work/ca.crt" 2> /dev/null
@@ -121,7 +122,7 @@ on='"homekit":"on","op":"status","state":"ON"'
 
 expect "$waker" /health '"role":"waker"'
 expect "$sleeper" /health '"role":"sleeper"'
-docker exec "$sleeper" systemctl is-enabled sleep-manager sleep-manager-delay
+docker exec "$sleeper" systemctl is-enabled sleep-manager sleep-manager-delay sleep-manager-helper.socket
 
 expect "$waker" /waker/status "$on"
 expect "$waker" /waker/suspend '"url":"http://sleeper.local:51339/sleeper/suspend"'
@@ -137,7 +138,7 @@ answer=$(docker exec "$sleeper" curl -sS -m 20 -H "X-API-Key: test-key" "http://
 echo "--- both use TLS"
 # Gives a machine the certificate in that directory.
 use_certificate() {
-    docker exec "$1" sh -euc "install -d /etc/sleep-manager-tls && install -g sleep-manager -m 640 /work/$2/*.pem /etc/sleep-manager-tls/"
+    docker exec "$1" sh -euc "install -d /etc/sleep-manager-tls && install -m 600 /work/$2/*.pem /etc/sleep-manager-tls/"
 }
 for machine in sleeper waker; do
     use_certificate "$id-$machine" "$machine"
@@ -167,5 +168,11 @@ served=$(docker exec "$sleeper" sh -c \
 [ "$served" = "$(openssl x509 -noout -serial -in "$work/renewed/cert.pem")" ] ||
     { echo "not the renewed certificate: $served" >&2; exit 1; }
 expect "$waker" /waker/suspend '"json":{"op":"suspend"}'
+
+echo "--- the sleeper has the privileges to suspend"
+# Powering off needs them too, and only stops the container.
+docker exec "$sleeper" sed -i 's/^suspend_verb = .*/suspend_verb = "poweroff"/' /etc/sleep-manager/sleep-manager-config.toml
+expect "$waker" /waker/suspend '"json":{"op":"suspend"}'
+timeout 60 docker wait "$sleeper" > /dev/null || { echo "the sleeper is still on" >&2; exit 1; }
 
 echo "two-machines: ok"

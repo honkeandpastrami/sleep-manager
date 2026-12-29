@@ -7,13 +7,8 @@ use super::{App, Error, Request};
 /// Answers before the machine suspends: sleep-manager-delay.service holds the
 /// suspend back for a few seconds.
 pub fn suspend(app: &App, _: &Request) -> Result<Value, Error> {
-    let sleeper = &app.config.sleeper;
     tracing::info!("suspending");
-    let args = ["sudo", &sleeper.systemctl_command, &sleeper.suspend_verb];
-    app.system.commands.start(&args).map_err(|e| {
-        tracing::error!("{e:#}");
-        Error::CommandFailed
-    })?;
+    app.system.helper.suspend().map_err(Error::failed)?;
     Ok(json!({"op": "suspend"}))
 }
 

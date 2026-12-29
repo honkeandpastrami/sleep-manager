@@ -46,7 +46,7 @@ priority = "optional"
 revision = ""
 # avahi-daemon announces this machine as <hostname>.local, and libnss-mdns lets
 # programs look such names up.
-depends = ["libc6 (>= 2.36)", "avahi-daemon", "ca-certificates", "etherwake", "libnss-mdns", "sudo", "systemd"]
+depends = ["libc6 (>= 2.36)", "avahi-daemon", "ca-certificates", "etherwake", "libnss-mdns", "systemd"]
 # To turn on Wake-on-LAN by hand (docs/setup.md).
 recommends = ["ethtool"]
 suggests = ["homebridge"]
@@ -57,11 +57,21 @@ maintainer-scripts = "packaging/debian/"
 assets = [
     ["target/release/sleep-manager", "usr/bin/", "755"],
     ["packaging/sleep-manager-config.toml", "etc/sleep-manager/", "644"],
-    ["packaging/sleep-manager.sudoers", "etc/sudoers.d/sleep-manager", "440"],
+    ["packaging/helper/sleep-manager-helper@.service", "usr/lib/systemd/system/", "644"],
     # Put there by packaging/build-deb, with the package's version.
     ["target/homebridge-sleep-manager/*", "usr/lib/sleep-manager/homebridge-sleep-manager/", "644"],
 ]
-conf-files = ["/etc/sleep-manager/sleep-manager-config.toml", "/etc/sudoers.d/sleep-manager"]
+conf-files = ["/etc/sleep-manager/sleep-manager-config.toml"]
+
+# In a directory of its own, or cargo-deb takes sleep-manager.service for the
+# helper's. It doesn't find the template (see assets).
+[[package.metadata.deb.systemd-units]]
+unit-scripts = "packaging/helper/"
+unit-name = "sleep-manager-helper"
+enable = true
+start = true
+restart-after-upgrade = true
+stop-on-upgrade = false
 
 [[package.metadata.deb.systemd-units]]
 unit-scripts = "packaging/"

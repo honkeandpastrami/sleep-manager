@@ -9,9 +9,8 @@ use crate::peer::Failure;
 use crate::state::State;
 
 pub fn wake(app: &App, _: &Request) -> Result<Value, Error> {
-    let sleeper = &app.config.sleeper;
-    tracing::info!("waking {}", sleeper.name);
-    app.run(&["sudo", &app.config.waker.wol_exec, &sleeper.mac_address])?;
+    tracing::info!("waking {}", app.config.sleeper.name);
+    app.system.helper.wake().map_err(Error::failed)?;
     let state = app.sleeper().wake_requested((app.system.now)());
     Ok(json!({"op": "wake", "state": state.as_str()}))
 }

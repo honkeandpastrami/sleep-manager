@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_rustls::TlsAcceptor;
 
-use crate::tls::Files;
+use crate::helper::Helper;
 
 /// Longest wait for a client to start talking and finish the TLS handshake.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -41,7 +41,8 @@ pub struct Connections {
 impl Connections {
     /// Starts accepting. Each connection gets a task of its own until it's
     /// ready, so a slow client doesn't hold up the others.
-    pub fn new(listener: TcpListener, tls: Option<Files>) -> io::Result<Self> {
+    /// With TLS, the certificate comes from the helper.
+    pub fn new(listener: TcpListener, tls: Option<Helper>) -> io::Result<Self> {
         let address = listener.local_addr()?;
         let (sender, ready) = mpsc::channel(16);
         let tls = Arc::new(tls);
@@ -66,12 +67,12 @@ impl Connections {
 async fn prepare(
     stream: TcpStream,
     address: SocketAddr,
-    tls: Option<&Files>,
+    tls: Option<&Helper>,
 ) -> Result<(Box<dyn Stream>, Client)> {
     // IPv4 clients have addresses like ::ffff:127.0.0.1 here.
     let local = address.ip().to_canonical().is_loopback();
     let client = |private| Client { address, private };
-    let Some(files) = tls else {
+    let Some(helper) = tls.cloned() else {
         return Ok((Box::new(stream), client(local)));
     };
     let handshake = async {
@@ -86,7 +87,9 @@ async fn prepare(
             bail!("plain HTTP, but common.tls_cert is set: use https://");
         }
         // Read each time, so a renewed certificate is used right away.
-        let stream = TlsAcceptor::from(files.load()?).accept(stream).await?;
+        let load = move || helper.certs()?.server_config();
+        let config = tokio::task::spawn_blocking(load).await??;
+        let stream = TlsAcceptor::from(config).accept(stream).await?;
         Ok((Box::new(stream) as Box<dyn Stream>, client(true)))
     };
     tokio::time::timeout(HANDSHAKE_TIMEOUT, handshake).await?
