@@ -3,7 +3,7 @@
 #
 #   packaging/tests/deb-smoke.sh DEB bookworm|trixie [VERSION]
 #
-# Installs the package with apt over a stand-in for 4.0.1, checks its files and
+# Installs the package with apt over a stand-in for 4.1, checks its files and
 # what its scripts do, runs the service as its own user and its helper as root
 # until /health answers, then purges it.
 # An armhf or arm64 package needs qemu-user registered with binfmt_misc.
@@ -33,9 +33,9 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     printf "#!/bin/sh\n" | tee /opt/homebridge/bin/homebridge > /opt/homebridge/bin/node
     chmod +x /opt/homebridge/bin/*
 
-    # Up to 4.0.1, the package had a sudoers file.
+    # Up to 4.1, the package had a sudoers file.
     mkdir -p /tmp/old/DEBIAN /tmp/old/etc/sudoers.d
-    printf "Package: sleep-manager\nVersion: 4.0.1\nArchitecture: %s\nMaintainer: test\nDescription: test\n" \
+    printf "Package: sleep-manager\nVersion: 4.1\nArchitecture: %s\nMaintainer: test\nDescription: test\n" \
         "$(dpkg --print-architecture)" > /tmp/old/DEBIAN/control
     echo /etc/sudoers.d/sleep-manager | tee /tmp/old/DEBIAN/conffiles > /tmp/old/etc/sudoers.d/sleep-manager
     dpkg-deb -b /tmp/old /old.deb
