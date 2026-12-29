@@ -70,4 +70,4 @@ Answers aren't signed, and only [TLS](setup.md#tls) encrypts anything.
 | `Unauthorized` | 401 | Missing or wrong API key or signature. The log has the cause |
 | `NotFound` | 404 | No such endpoint on this machine |
 | `MethodNotAllowed` | 405 | Wrong HTTP method. The `Allow` header has the right one |
-| `CommandFailed` | 500 | `etherwake` or `systemctl` failed. The log has the cause |
+| `CommandFailed` | 500 | `etherwake`, `systemctl` or the [helper](setup.md#privileges) failed. The log has the cause |

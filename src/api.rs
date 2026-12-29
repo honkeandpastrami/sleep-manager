@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use crate::auth::Verifier;
 use crate::commands::Commands;
 use crate::config::Config;
+use crate::helper::Helper;
 use crate::host::{self, Names, Role};
 use crate::peer::Peer;
 use crate::state::{Settings, Sleeper};
@@ -20,6 +21,7 @@ use crate::tls;
 /// What the API needs from the machine it runs on.
 pub struct System {
     pub commands: Commands,
+    pub helper: Helper,
     /// Seconds since the epoch.
     pub now: Box<dyn Fn() -> f64 + Send + Sync>,
 }
@@ -165,14 +167,17 @@ impl App {
     /// Runs a command to its end and returns its output. The log says why it
     /// failed.
     fn run(&self, args: &[&str]) -> Result<String, Error> {
-        self.system.commands.run(args).map_err(|e| {
-            tracing::error!("{e:#}");
-            Error::CommandFailed
-        })
+        self.system.commands.run(args).map_err(Error::failed)
     }
 }
 
 impl Error {
+    #[allow(clippy::needless_pass_by_value)] // for map_err
+    fn failed(e: anyhow::Error) -> Self {
+        tracing::error!("{e:#}");
+        Self::CommandFailed
+    }
+
     fn reply(self) -> Reply {
         let (status, kind, message, allow) = match self {
             Self::Unauthorized(message) => (401, "Unauthorized", message, None),

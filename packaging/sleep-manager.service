@@ -1,8 +1,8 @@
 [Unit]
 Description=Sleep Manager
 Documentation=https://github.com/honkeandpastrami/sleep-manager
-After=network-online.target avahi-daemon.service
-Wants=network-online.target
+After=network-online.target avahi-daemon.service sleep-manager-helper.socket
+Wants=network-online.target sleep-manager-helper.socket
 
 [Service]
 ExecStart=/usr/bin/sleep-manager
@@ -11,7 +11,9 @@ Group=sleep-manager
 Restart=always
 RestartSec=10
 TimeoutStopSec=10
-# No NoNewPrivileges: it runs etherwake and systemctl through sudo.
+# sleep-manager-helper does what needs root.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

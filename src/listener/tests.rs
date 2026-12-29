@@ -4,10 +4,21 @@ use axum::Router;
 use axum::extract::ConnectInfo;
 
 use super::*;
+use crate::config::tests::minimal;
+use crate::helper;
 use crate::peer::{Failure, Peer};
+use crate::tls::Files;
 use crate::tls::tests::TestCertificate;
 
 const HOST: &str = "127.0.0.1";
+
+/// A helper that hands out these files.
+fn helper_for(files: Files) -> Helper {
+    let mut config = minimal("");
+    config.common.tls_cert = Some(files.cert);
+    config.common.tls_key = Some(files.key);
+    helper::tests::start(config)
+}
 
 /// Serves whether each request was private. Returns the port.
 async fn serve(tls: Option<Files>) -> u16 {
@@ -20,7 +31,7 @@ async fn serve(tls: Option<Files>) -> u16 {
     let router = Router::new()
         .fallback(answer)
         .into_make_service_with_connect_info::<Client>();
-    let connections = Connections::new(listener, tls).unwrap();
+    let connections = Connections::new(listener, tls.map(helper_for)).unwrap();
     tokio::spawn(axum::serve(connections, router).into_future());
     port
 }
@@ -83,7 +94,7 @@ async fn a_renewed_certificate_is_used_right_away() {
 }
 
 /// A connection that sends plain HTTP, as if from `address`.
-async fn plain_from(address: &str, tls: Option<&Files>) -> Result<bool> {
+async fn plain_from(address: &str, tls: Option<&Helper>) -> Result<bool> {
     let listener = TcpListener::bind((HOST, 0)).await?;
     let client = TcpStream::connect(listener.local_addr()?).await?;
     client.try_write(b"GET / HTTP/1.1\r\n\r\n")?;
@@ -95,7 +106,8 @@ async fn plain_from(address: &str, tls: Option<&Files>) -> Result<bool> {
 #[tokio::test]
 async fn plain_http_from_other_machines() {
     let test = TestCertificate::new("others", HOST);
-    let tls = Some(&test.files);
+    let helper = helper_for(test.files.clone());
+    let tls = Some(&helper);
     for other in ["192.0.2.1:1", "[::ffff:192.0.2.1]:1", "[2001:db8::1]:1"] {
         assert!(!plain_from(other, None).await.unwrap(), "{other}");
         assert!(plain_from(other, tls).await.is_err(), "{other}");

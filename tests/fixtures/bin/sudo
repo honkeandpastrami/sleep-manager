@@ -1,3 +1,0 @@
-#!/bin/sh
-# Stands in for sudo: runs the command as is.
-exec "$@"

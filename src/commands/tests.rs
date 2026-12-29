@@ -6,7 +6,7 @@ fn commands() -> Commands {
 
 #[test]
 fn runs_what_is_on_its_path() {
-    let output = commands().run(&["sudo", "etherwake", "aa"]).unwrap();
+    let output = commands().run(&["etherwake", "aa"]).unwrap();
     assert_eq!(output, "sent to aa\n");
 }
 
@@ -20,7 +20,6 @@ fn failures_say_why() {
     );
     assert!(error(&["sh", "-c", "kill -9 $$"]).contains("signal: 9"));
     assert!(error(&["no-such-command"]).starts_with("cannot run no-such-command: "));
-    assert!(commands().start(&["no-such-command"]).is_err());
 }
 
 #[test]

@@ -1,0 +1,14 @@
+[Unit]
+Description=Sleep Manager Helper Socket
+Documentation=https://github.com/honkeandpastrami/sleep-manager
+
+[Socket]
+ListenStream=/run/sleep-manager-helper.sock
+SocketUser=sleep-manager
+SocketMode=0600
+Accept=yes
+# Every TLS connection reads the certificate. Never stop answering for good.
+TriggerLimitIntervalSec=0
+
+[Install]
+WantedBy=sockets.target

@@ -47,6 +47,10 @@ Settings with a default can be left out.
 
 Without [TLS](#tls), requests are signed but not encrypted, so keep the machines on a trusted LAN.
 
+### Privileges
+
+The service runs as the `sleep-manager` user. For what needs root (suspending, sending the Wake-on-LAN packet and reading the TLS files), it connects to `sleep-manager-helper.socket`, and systemd starts a root process that does that one thing and exits. Commands and paths come from the config file.
+
 ### TLS
 
 Optional, and off by default. It encrypts requests and proves which machine answers. `api_key` is still what authorizes the caller. To turn it on, add to `[common]` on both machines, then restart both:
@@ -68,12 +72,14 @@ tls_key = "/etc/letsencrypt/live/example.com/privkey.pem"
 
 ```bash
 journalctl -u sleep-manager -f            # logs
+systemctl status sleep-manager-helper.socket  # should say "listening"
 curl http://localhost:51339/health        # the role, and a missing command
 getent hosts sleeper.local                # does mDNS find the other machine?
 sudo ethtool <interface> | grep Wake-on   # on the sleeper, should say "g"
 ```
 
 - **The service doesn't start:** the log names the wrong or missing setting.
+- **The log says "cannot reach the helper":** `sudo systemctl enable --now sleep-manager-helper.socket`.
 - **Always `OFF`, or a wake ends in `FAILED`, with the sleeper running:** its heartbeats don't reach the waker, or the waker refuses them. Check both logs.
 - **`curl` gets a 401 "Requests from other machines must be signed":** `X-API-Key` works only over HTTPS or through `localhost`. Use [TLS](#tls), run `curl` on the machine itself (`ssh waker curl ... http://localhost:51339/...`), or [sign the request](api.md#signatures). Its own LAN address doesn't count as `localhost`.
 - **401 "Invalid signature":** the `api_key`s differ, or the clocks are more than 60 seconds apart. The log of the machine that refused says which. Check the clock with `timedatectl`.

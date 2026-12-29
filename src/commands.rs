@@ -16,39 +16,25 @@ impl Commands {
         Self { path }
     }
 
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(args[0]);
-        command
-            .args(&args[1..])
-            .env("PATH", &self.path)
-            .stdin(Stdio::null());
-        command
+    pub fn from_env() -> Self {
+        Self::new(std::env::var_os("PATH").unwrap_or_default())
     }
 
     /// Runs a command to its end and returns what it printed. Errors have no
     /// MAC addresses in them.
     pub fn run(&self, args: &[&str]) -> Result<String> {
         let name = redact(&args.join(" "));
-        let output = self.command(args).output();
+        let output = Command::new(args[0])
+            .args(&args[1..])
+            .env("PATH", &self.path)
+            .stdin(Stdio::null())
+            .output();
         let output = output.with_context(|| format!("cannot run {name}"))?;
         if !output.status.success() {
             let stderr = redact(&String::from_utf8_lossy(&output.stderr));
             bail!("{name}: {}: {}", output.status, stderr.trim());
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    }
-
-    /// Starts a command and doesn't wait for it. Its result is only logged.
-    pub fn start(&self, args: &[&str]) -> Result<()> {
-        let name = redact(&args.join(" "));
-        let child = self.command(args).spawn();
-        let mut child = child.with_context(|| format!("cannot run {name}"))?;
-        std::thread::spawn(move || match child.wait() {
-            Ok(status) if status.success() => {}
-            Ok(status) => tracing::error!("{name}: {status}"),
-            Err(e) => tracing::error!("{name}: {e}"),
-        });
-        Ok(())
     }
 
     /// Whether this is an executable, by its path or its name on `path`.

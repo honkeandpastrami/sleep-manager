@@ -19,6 +19,7 @@ use crate::auth;
 use crate::commands::Commands;
 use crate::config::Config;
 use crate::heartbeat;
+use crate::helper::{self, Helper};
 use crate::host::{Names, Role};
 use crate::listener::{Client, Connections};
 use crate::tls;
@@ -29,20 +30,22 @@ const TIMEOUT_CHECK: Duration = Duration::from_secs(10);
 const MAX_BODY: usize = 1024 * 1024;
 
 pub fn run(config: &Path) -> Result<()> {
+    let helper = Helper::new(helper::SOCKET.into());
     let app = Arc::new(App::new(
         Config::load(config)?,
         &Names::current(),
         System {
-            commands: Commands::new(std::env::var_os("PATH").unwrap_or_default()),
+            commands: Commands::from_env(),
+            helper: helper.clone(),
             now: Box::new(unix_time),
         },
     )?);
     if app.config.weak_api_key() {
         tracing::warn!("common.api_key is easy to guess, set a long random one");
     }
-    let tls = tls::Files::configured(&app.config)?;
-    if let Some(files) = &tls {
-        files.load()?;
+    let tls = tls::Files::configured(&app.config)?.map(|_| helper);
+    if let Some(helper) = &tls {
+        helper.certs()?.server_config()?;
     }
     let port = app.config.common.port;
     let listener = listen(port).with_context(|| format!("cannot listen on port {port}"))?;
@@ -90,7 +93,7 @@ fn check_timeouts(app: Arc<App>) {
     });
 }
 
-async fn serve(listener: TcpListener, tls: Option<tls::Files>, app: Arc<App>) -> Result<()> {
+async fn serve(listener: TcpListener, tls: Option<Helper>, app: Arc<App>) -> Result<()> {
     let mut terminate = signal(SignalKind::terminate()).context("cannot handle SIGTERM")?;
     let mut interrupt = signal(SignalKind::interrupt()).context("cannot handle SIGINT")?;
     let stop = async move {
