@@ -5,12 +5,7 @@ After=network-online.target avahi-daemon.service
 Wants=network-online.target
 
 [Service]
-# As root: the TLS key is usually only for root. Does nothing without TLS.
-ExecStartPre=+/usr/bin/sleep-manager copy-certificates
 ExecStart=/usr/bin/sleep-manager
-ExecReload=+/usr/bin/sleep-manager copy-certificates
-RuntimeDirectory=sleep-manager
-RuntimeDirectoryMode=0700
 User=sleep-manager
 Group=sleep-manager
 Restart=always

@@ -1,7 +1,7 @@
 //! The long-running service: the HTTP server and the periodic work.
 
 use std::net::{Ipv4Addr, Ipv6Addr, TcpListener};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use std::{io, thread};
@@ -40,13 +40,7 @@ pub fn run(config: &Path) -> Result<()> {
     if app.config.weak_api_key() {
         tracing::warn!("common.api_key is easy to guess, set a long random one");
     }
-    let tls = tls::Files::configured(&app.config)?.map(|files| {
-        // Set by systemd, which has made the copies.
-        match std::env::var_os("RUNTIME_DIRECTORY") {
-            Some(directory) => tls::Files::copies(&PathBuf::from(directory)),
-            None => files,
-        }
-    });
+    let tls = tls::Files::configured(&app.config)?;
     if let Some(files) = &tls {
         files.load()?;
     }

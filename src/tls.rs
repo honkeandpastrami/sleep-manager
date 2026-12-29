@@ -1,11 +1,5 @@
 //! HTTPS, when `common.tls_cert` and `common.tls_key` are set.
-//!
-//! Only root can read the key, usually. So systemd runs `copy_certificates` as
-//! root when it starts or reloads the service, and the service uses the copies.
 
-use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, fchown};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -42,14 +36,6 @@ impl Files {
         }
     }
 
-    /// The copies in the service's runtime directory.
-    pub fn copies(directory: &Path) -> Self {
-        Self {
-            cert: directory.join("cert.pem"),
-            key: directory.join("key.pem"),
-        }
-    }
-
     /// Reads the files. Fails if they don't belong together.
     pub fn load(&self) -> Result<Arc<ServerConfig>> {
         let read = |path: &Path| format!("cannot read {}", path.display());
@@ -64,40 +50,6 @@ impl Files {
             .context("unusable TLS certificate or key")?;
         Ok(Arc::new(config))
     }
-}
-
-/// Copies the configured certificate and key into the runtime directory, for
-/// its owner only. Files that can't be used leave the last copies in place.
-pub fn copy_certificates(config: &Path, directory: &Path) -> Result<()> {
-    let Some(files) = Files::configured(&Config::load(config)?)? else {
-        return Ok(());
-    };
-    files.load()?;
-    let copies = Files::copies(directory);
-    copy(&files.key, &copies.key)?;
-    copy(&files.cert, &copies.cert)
-}
-
-/// Runs as root in a directory that the service can write to. So the new file
-/// must really be new: a link planted there must not be followed.
-fn copy(from: &Path, to: &Path) -> Result<()> {
-    let owner = fs::metadata(to.parent().context("no directory")?)?;
-    let content = fs::read(from).with_context(|| format!("cannot read {}", from.display()))?;
-    let new = to.with_extension("new");
-    match fs::remove_file(&new) {
-        Err(e) if e.kind() != ErrorKind::NotFound => return Err(e.into()),
-        _ => {}
-    }
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o400)
-        .open(&new)
-        .with_context(|| format!("cannot create {}", new.display()))?;
-    fchown(&file, Some(owner.uid()), Some(owner.gid()))?;
-    file.write_all(&content)?;
-    fs::rename(&new, to)?;
-    Ok(())
 }
 
 #[cfg(test)]

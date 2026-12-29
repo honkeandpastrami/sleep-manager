@@ -55,8 +55,8 @@ suspend_verb = "is-system-running"
 status_verb = "is-system-running"
 TOML
 
-# TLS: an authority, and certificates that only root can read.
-sed '/^\[common\]/a tls_cert = "/root/tls/cert.pem"\ntls_key = "/root/tls/key.pem"' "$work/config.toml" > "$work/config-tls.toml"
+# TLS: an authority, and certificates that the service can read.
+sed '/^\[common\]/a tls_cert = "/etc/sleep-manager-tls/cert.pem"\ntls_key = "/etc/sleep-manager-tls/key.pem"' "$work/config.toml" > "$work/config-tls.toml"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 \
     -subj "/CN=Test CA" -keyout "$work/ca.key" -out "$work/ca.crt" 2> /dev/null
 certificate() {
@@ -137,14 +137,14 @@ answer=$(docker exec "$sleeper" curl -sS -m 20 -H "X-API-Key: test-key" "http://
 echo "--- both use TLS"
 # Gives a machine the certificate in that directory.
 use_certificate() {
-    docker exec "$1" sh -euc "install -d -m 700 /root/tls && install -m 600 /work/$2/*.pem /root/tls/"
+    docker exec "$1" sh -euc "install -d /etc/sleep-manager-tls && install -g sleep-manager -m 640 /work/$2/*.pem /etc/sleep-manager-tls/"
 }
 for machine in sleeper waker; do
     use_certificate "$id-$machine" "$machine"
     docker exec "$id-$machine" sh -euc '
         cp /work/config-tls.toml /etc/sleep-manager/sleep-manager-config.toml
         systemctl restart sleep-manager
-        systemctl is-active sleep-manager sleep-manager-reload.timer'
+        systemctl is-active sleep-manager'
 done
 expect "$waker" /waker/status "$on"
 expect "$waker" /waker/suspend '"url":"https://sleeper.nowhere.invalid:51339/sleeper/suspend"'
@@ -160,7 +160,6 @@ fi
 
 echo "--- a renewed certificate"
 use_certificate "$sleeper" renewed
-docker exec "$sleeper" systemctl start sleep-manager-reload.service
 # The pipe is in the container's shell, which has no pipefail: x509 stops reading
 # after the certificate, and that may kill s_client.
 served=$(docker exec "$sleeper" sh -c \

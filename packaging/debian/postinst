@@ -11,6 +11,15 @@ if [ -f /etc/sleep-manager/sleep-manager-config.toml ]; then
     chmod 0640 /etc/sleep-manager/sleep-manager-config.toml
 fi
 
+# Up to 4.0.0, a timer copied renewed TLS certificates.
+if [ -n "$2" ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl stop sleep-manager-reload.timer 2> /dev/null || true
+    fi
+    deb-systemd-helper purge sleep-manager-reload.timer > /dev/null || true
+    deb-systemd-helper unmask sleep-manager-reload.timer > /dev/null || true
+fi
+
 # The Homebridge plugin, where Homebridge's own package is installed.
 plugin=/usr/lib/sleep-manager/homebridge-sleep-manager
 storage=/var/lib/homebridge

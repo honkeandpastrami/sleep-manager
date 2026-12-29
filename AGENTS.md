@@ -19,7 +19,7 @@ Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb
 - The service and the plugin must sign alike. Both are tested with `tests/fixtures/signature.json`.
 - All endpoints except `GET /health` require a signature made with `common.api_key` ([docs/api.md](docs/api.md#signatures)), or the key itself from localhost or over TLS. Never send the key over plain HTTP to another machine.
 - Never log `api_key`, the `X-API-Key` and `X-Signature` headers, full request headers or the full config. Redact MAC addresses in logs.
-- Never log or loosen permissions on the TLS key. `copy-certificates` runs as root in a directory that the service can write to, so it must not follow links there.
+- sleep-manager uses certificate files, it doesn't manage them. It only reads the paths in the config. Never copy, move, renew or change permissions on them, and never log the key.
 - Return generic error messages to clients and log the detail.
 - No real hostnames, domains or people's names in code, tests, fixtures or docs.
 - Keep the binary linked against glibc, not static musl: static binaries can't use `libnss-mdns`, so `.local` names wouldn't resolve.
