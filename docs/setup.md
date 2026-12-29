@@ -59,9 +59,9 @@ tls_key = "/etc/letsencrypt/live/example.com/privkey.pem"
 - Turn it on at both machines or at neither. They don't need the same certificate: each can have its own, or they can share one, such as a wildcard.
 - Each certificate must cover its machine's `name.domain` and come from an authority the other machine trusts, such as Let's Encrypt.
 - The paths may differ between the machines.
-- The `sleep-manager` user must be able to read both files. They can't be under `/home` or `/root`, which the service doesn't see. If it can't read them, it logs an error and exits.
+- If the service can't read the files, it logs an error and exits.
 - mDNS still works between the machines: `name.local` only gives the IP address, and the certificate is checked against `name.domain`. In `curl` and Homebridge, use `https://name.domain`, because no certificate covers `name.local`.
-- Renewed certificates are used right away, with no reload or restart. The renewal must keep the files readable.
+- Renewed certificates are used right away.
 - Other machines must use `https://`. Plain HTTP still works through `localhost`.
 
 ## Troubleshoot
