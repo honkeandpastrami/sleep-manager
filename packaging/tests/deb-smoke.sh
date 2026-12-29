@@ -55,7 +55,10 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     if [ -n "$VERSION" ]; then
         test "$(dpkg-query -W -f "\${Version}" $name)" = "$VERSION"
         test "$($name --version)" = "$name $VERSION"
-        grep -q "\"version\": \"${VERSION%%[^0-9.]*}\"" $plugin/package.json
+        # npm needs three numbers, so X.Y is X.Y.0 there.
+        numbers=${VERSION%%[^0-9.]*}
+        case $numbers in *.*.*) ;; *) numbers=$numbers.0 ;; esac
+        grep -q "\"version\": \"$numbers\"" $plugin/package.json
     fi
 
     # No curl in the image: ask with /dev/tcp.

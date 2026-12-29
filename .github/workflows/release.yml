@@ -1,6 +1,6 @@
 # Every merge to main is a release: it picks the next version from the merged
 # pull requests' labels (packaging/release-version), tags the merge commit
-# vX.Y.Z, builds the amd64, armhf and arm64 Debian packages (one job each, in
+# vX.Y, builds the amd64, armhf and arm64 Debian packages (one job each, in
 # parallel), installs and runs each on Debian 12 and 13, creates a GitHub
 # Release with them attached, and has honkeandpastrami/debian-repo publish them.
 # Nothing in the repo holds the version: every build takes it from the tag
@@ -8,8 +8,8 @@
 # The tag is pushed only once everything is built and tested, so a failed run
 # leaves nothing behind, and running it again picks the same version.
 #
-# Labels: `release:major`, `release:minor` (or none) and `release:patch` pick
-# the bump. Dependabot's pull requests are always a patch.
+# Labels: `release:major` (or none) and `release:patch` pick the bump.
+# Dependabot's pull requests are always a patch.
 name: release
 
 on:

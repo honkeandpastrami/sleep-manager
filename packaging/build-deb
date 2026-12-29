@@ -22,12 +22,14 @@ glibc=2.36
 cd "$(dirname "$0")/.."
 version=$(packaging/version)
 
-# The Homebridge plugin, with this version (x.y.z only).
+# The Homebridge plugin, with this version. npm needs three numbers: X.Y.0.
+plugin_version=${version%%[^0-9.]*}
+case $plugin_version in *.*.*) ;; *) plugin_version+=.0 ;; esac
 plugin=target/homebridge-sleep-manager
 rm -rf "$plugin"
 mkdir -p target
 cp -R homebridge-sleep-manager "$plugin"
-sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"${version%%[^0-9.]*}\"/" "$plugin/package.json"
+sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$plugin_version\"/" "$plugin/package.json"
 
 # The binary reports the same version as the package.
 SLEEP_MANAGER_VERSION=$version \
