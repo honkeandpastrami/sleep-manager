@@ -35,8 +35,8 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
 
     # Up to 4.0.1, the package had a sudoers file.
     mkdir -p /tmp/old/DEBIAN /tmp/old/etc/sudoers.d
-    printf "Package: sleep-manager\nVersion: 4.0.1\nArchitecture: all\nMaintainer: test\nDescription: test\n" \
-        > /tmp/old/DEBIAN/control
+    printf "Package: sleep-manager\nVersion: 4.0.1\nArchitecture: %s\nMaintainer: test\nDescription: test\n" \
+        "$(dpkg --print-architecture)" > /tmp/old/DEBIAN/control
     echo /etc/sudoers.d/sleep-manager | tee /tmp/old/DEBIAN/conffiles > /tmp/old/etc/sudoers.d/sleep-manager
     dpkg-deb -b /tmp/old /old.deb
     dpkg -i /old.deb
