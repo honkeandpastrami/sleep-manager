@@ -46,6 +46,8 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     apt-get install -yq --no-install-recommends /tmp/*.deb
     name=sleep-manager
     config=/etc/$name/$name-config.toml
+    # The package does this itself where systemd runs.
+    systemd-tmpfiles --create $name.conf
     test "$(stat -c "%a %U %G" $config)" = "640 root $name"
     test -z "$(ls /etc/sudoers.d/$name* 2> /dev/null)"
     test -e /etc/systemd/system/sockets.target.wants/$name-helper.socket

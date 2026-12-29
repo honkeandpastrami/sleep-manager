@@ -123,6 +123,23 @@ on='"homekit":"on","op":"status","state":"ON"'
 expect "$waker" /health '"role":"waker"'
 expect "$sleeper" /health '"role":"sleeper"'
 docker exec "$sleeper" systemctl is-enabled sleep-manager sleep-manager-delay sleep-manager-helper.socket
+[ "$(docker exec "$sleeper" stat -c "%a %U %G" /etc/sleep-manager/sleep-manager-config.toml)" = "640 root sleep-manager" ]
+
+echo "--- installs and upgrades while systemd runs"
+docker exec -e DEBIAN_FRONTEND=noninteractive "$sleeper" bash -euc '
+    config=/etc/sleep-manager/sleep-manager-config.toml
+    cp $config /tmp/config.toml
+    uid=$(id -u sleep-manager)
+    dpkg -i /work/sleep-manager.deb
+    test "$(id -u sleep-manager)" = "$uid"
+    dpkg -P sleep-manager
+    userdel sleep-manager
+    dpkg -i /work/sleep-manager.deb
+    test "$(stat -c "%a %U %G" $config)" = "640 root sleep-manager"
+    test "$(stat -c "%a %U" /run/sleep-manager-helper.sock)" = "600 sleep-manager"
+    cat /tmp/config.toml > $config
+    systemctl restart sleep-manager'
+expect "$sleeper" /health '"role":"sleeper"'
 
 expect "$waker" /waker/status "$on"
 expect "$waker" /waker/suspend '"url":"http://sleeper.local:51339/sleeper/suspend"'

@@ -4,16 +4,6 @@ set -e
 # Up to 4.1, the service used sudo.
 dpkg-maintscript-helper rm_conffile /etc/sudoers.d/sleep-manager -- "$@"
 
-if ! id sleep-manager > /dev/null 2>&1; then
-    useradd --system --user-group --shell /bin/false --home-dir /usr/lib/sleep-manager sleep-manager
-fi
-
-# The config holds the API key.
-if [ -f /etc/sleep-manager/sleep-manager-config.toml ]; then
-    chown root:sleep-manager /etc/sleep-manager/sleep-manager-config.toml
-    chmod 0640 /etc/sleep-manager/sleep-manager-config.toml
-fi
-
 # Up to 4.0.0, a timer copied renewed TLS certificates.
 if [ -n "$2" ]; then
     if [ -d /run/systemd/system ]; then
