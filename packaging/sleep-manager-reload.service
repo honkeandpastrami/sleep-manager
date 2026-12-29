@@ -1,7 +1,0 @@
-[Unit]
-Description=Give Sleep Manager its renewed TLS certificate
-Documentation=https://github.com/honkeandpastrami/sleep-manager
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/systemctl try-reload-or-restart sleep-manager.service

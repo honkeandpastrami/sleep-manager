@@ -58,8 +58,13 @@ $run run --rm --network host --platform "$platform" -e VERSION="$version" \
     sed -i "s/\"waker_url\"/\"$(hostname)\"/" $config
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 \
         -subj /CN=localhost -keyout /tmp/key.pem -out /tmp/cert.pem 2> /dev/null
-    chown $name /tmp/key.pem
     sed -i "/^\[common\]/a tls_cert = \"/tmp/cert.pem\"\ntls_key = \"/tmp/key.pem\"" $config
+    # It must not start with a key that it cannot read.
+    chown root:root /tmp/key.pem
+    chmod 600 /tmp/key.pem
+    if timeout 60 runuser -u $name -- $name > /tmp/refused.log 2>&1; then exit 1; fi
+    grep "cannot read /tmp/key.pem" /tmp/refused.log
+    chown $name /tmp/key.pem
     runuser -u $name -- $name &
     for _ in $(seq 60); do
         if health 2> /dev/null | grep -q "\"role\":\"waker\",\"status\":\"healthy\""; then

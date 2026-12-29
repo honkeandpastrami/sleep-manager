@@ -78,11 +78,3 @@ enable = true
 start = false
 restart-after-upgrade = false
 stop-on-upgrade = false
-
-[[package.metadata.deb.systemd-units]]
-unit-scripts = "packaging/"
-unit-name = "sleep-manager-reload"
-enable = true
-start = true
-restart-after-upgrade = true
-stop-on-upgrade = false
