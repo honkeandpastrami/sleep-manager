@@ -54,6 +54,7 @@ class SleepManagerSwitch {
     this._on = false;
     this._fault = Characteristic.StatusFault.NO_FAULT;
     this._pollFailures = 0;
+    this._state = null;
 
     const wakerHost = config.waker_name
       || (this.wakerUrl ? new URL(this.wakerUrl).hostname : "unknown");
@@ -98,16 +99,29 @@ class SleepManagerSwitch {
     return this._fault;
   }
 
-  async _setOn(value) {
-    if (value) {
-      this.log.info("HomeKit SET on → calling /waker/wake");
-      await this._request("GET", "/waker/wake");
-    } else {
-      this.log.info("HomeKit SET off → calling /waker/suspend");
-      await this._request("GET", "/waker/suspend");
-    }
-    // Optimistic update; next poll will correct if needed
+  /** Returns at once, because an unreachable sleeper takes seconds to give up on. */
+  _setOn(value) {
     this._on = value;
+    this._send(value);
+  }
+
+  async _send(value) {
+    const path = value ? "/waker/wake" : "/waker/suspend";
+    this.log.info(`HomeKit SET ${value ? "on" : "off"} → calling ${path}`);
+    try {
+      const answer = JSON.parse(await this._request("GET", path));
+      if (answer.sleeper_status) {
+        this.log.warn(`The suspend failed: ${answer.error} (${answer.details})`);
+      }
+    } catch (err) {
+      this.log.error(`${path} failed: ${err.message}`);
+      // Unless HomeKit has changed it again since.
+      if (this._on === value) {
+        this._on = !value;
+        this._service.getCharacteristic(Characteristic.On).updateValue(this._on);
+      }
+    }
+    await this._pollStatus();
   }
 
   // -------------------------------------------------------------------------
@@ -129,6 +143,11 @@ class SleepManagerSwitch {
         this.log.info("homebridge-sleep-manager: poll recovered after %d failure(s)", this._pollFailures);
       }
       this._pollFailures = 0;
+
+      if (state !== this._state) {
+        this._state = state;
+        this._logState(state);
+      }
 
       const wasOn = this._on;
       const wasFault = this._fault;
@@ -160,6 +179,18 @@ class SleepManagerSwitch {
       } else {
         this.log.debug("homebridge-sleep-manager: poll still failing (%d) — %s", this._pollFailures, err.message || err);
       }
+    }
+  }
+
+  _logState(state) {
+    if (state === "FAILED") {
+      this.log.warn("FAILED: no heartbeat after the wake. The machine may be crashed, unplugged or off the network");
+    } else if (state === "WAKING") {
+      this.log.info("WAKING: wake packet sent, no heartbeat yet");
+    } else if (state === "OFF") {
+      this.log.info("OFF: suspended, or its heartbeats stopped");
+    } else {
+      this.log.info(state);
     }
   }
 

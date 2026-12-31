@@ -32,4 +32,4 @@ Optional:
 - `poll_interval`: seconds between status checks (default 30).
 - `waker_name`: used in the serial number. Set it when `waker_url` is `localhost`.
 
-The switch is on while the sleeper wakes or runs. A failed wake turns it off with a fault, and turning it on again retries.
+The switch is on while the sleeper wakes or runs. A failed wake turns it off with a fault, and turning it on again retries. The Homebridge log has every change of [state](../docs/api.md#status), and why a wake or suspend failed.
