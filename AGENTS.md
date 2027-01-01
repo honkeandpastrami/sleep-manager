@@ -60,7 +60,7 @@ Every merge to `main` is a release (`.github/workflows/release.yml`). The versio
 
 | Label | For | Example |
 |---|---|---|
-| `release:major` or none | a new feature, or a change to how the service, the API or the config is meant to work | 4.1 → 5.0 |
+| `release:major` | a new feature, or a change to how the service, the API or the config is meant to work | 4.1 → 5.0 |
 | `release:patch` | anything else: internal changes, CI, docs, and fixes that restore the intended behavior | 4.1 → 4.2 |
 
-With both, it's a major. Dependabot's pull requests are always a patch, whatever their labels. Pull requests are squash-merged, so the title becomes the commit subject and the release-notes entry.
+Every pull request needs exactly one, and Dependabot's only `release:patch`, or CI fails. Pull requests are squash-merged, so the title becomes the commit subject and the release-notes entry.

@@ -9,7 +9,7 @@ check:
     cargo fmt --check
     cargo clippy --locked --all-targets -- -D warnings
     cargo deny --locked check licenses bans sources
-    shellcheck packaging/version packaging/release-version packaging/tag-release packaging/build-deb packaging/debian/* packaging/tests/*.sh
+    shellcheck packaging/version packaging/release-type packaging/release-version packaging/tag-release packaging/build-deb packaging/debian/* packaging/tests/*.sh
     packaging/tests/release-version.sh
     ! grep -rn --include='*.rs' 'mod tests {' src
     cargo test --locked

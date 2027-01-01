@@ -8,8 +8,8 @@
 # The tag is pushed only once everything is built and tested, so a failed run
 # leaves nothing behind, and running it again picks the same version.
 #
-# Labels: `release:major` (or none) and `release:patch` pick the bump.
-# Dependabot's pull requests are always a patch.
+# Labels: `release:major` and `release:patch` pick the bump. Without one, the
+# release stops. Fix the pull request's label and run it again.
 name: release
 
 on:
@@ -40,7 +40,10 @@ jobs:
       - id: pick
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "version=$(packaging/release-version)" >> "$GITHUB_OUTPUT"
+        # In two steps: `echo` would hide that the script failed.
+        run: |
+          version=$(packaging/release-version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # Each architecture's package, built from the tagged commit and smoke-tested.
   deb:

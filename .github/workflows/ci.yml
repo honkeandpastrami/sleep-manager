@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # The defaults, and label changes: `label` checks them.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   merge_group:
 
 permissions:
@@ -21,6 +23,24 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # The pull request has the label that says what release it is.
+  label:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # As they are now, not when the run was created: it can be run again.
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.user.login, .labels[].name')
+          mapfile -t pr <<< "$pr"
+          packaging/release-type "${pr[@]}"
+
   # Format, lints, licenses, shell scripts, tests.
   check:
     runs-on: ubuntu-24.04
@@ -80,13 +100,14 @@ jobs:
           path: ${{ env.DEB }}
           if-no-files-found: error
 
-  # The one required check: every job above succeeded. Runs even when one
-  # failed, so a failure blocks the merge instead of leaving the check missing.
+  # The one required check: every job above succeeded, except that `label`
+  # is skipped outside pull requests. Runs even when one failed, so a failure
+  # blocks the merge instead of leaving the check missing.
   gate:
     if: always()
-    needs: [check, deb]
+    needs: [label, check, deb]
     runs-on: ubuntu-24.04
     steps:
       - env:
-          OK: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+          OK: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (github.event_name != 'pull_request' || !contains(needs.*.result, 'skipped')) }}
         run: test "$OK" = true
