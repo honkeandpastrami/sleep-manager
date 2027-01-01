@@ -27,7 +27,7 @@
       "poll_interval": {
         "title": "Poll Interval (seconds)",
         "type": "integer",
-        "default": 30,
+        "default": 5,
         "minimum": 5,
         "description": "How often to poll /waker/status"
       }

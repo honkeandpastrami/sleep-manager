@@ -180,7 +180,7 @@ fn wakes_and_gives_up_at_the_timeout() {
         json!({"op": "wake", "state": "WAKING"})
     );
     assert_eq!(waker.get("/waker/status")["homekit"], "on");
-    waker.advance(119);
+    waker.advance(29);
     assert_eq!(waker.state(), "WAKING");
     waker.advance(1);
     assert_eq!(
@@ -255,7 +255,7 @@ fn suspends_the_sleeper() {
     );
     assert_eq!(waker.state(), "OFF");
     // Late heartbeats don't count, until it has had time to suspend.
-    waker.advance(119);
+    waker.advance(19);
     assert_eq!(waker.heartbeat("")["state"], "OFF");
     waker.advance(1);
     assert_eq!(waker.heartbeat("")["state"], "ON");
@@ -263,16 +263,16 @@ fn suspends_the_sleeper() {
 
 #[test]
 fn a_sleeper_that_refuses_to_suspend() {
-    for (status, body, sleeper_status, details) in [
-        (500, "boom", "error", "boom"),
-        (200, "<html>", "down", "Network error"),
+    for (status, body, sleeper_status, details, state) in [
+        (500, "boom", "error", "boom", "ON"),
+        (200, "<html>", "down", "Network error", "OFF"),
     ] {
         let waker = waker_for(upstream(status, body));
         waker.heartbeat("");
         let reply = waker.get("/waker/suspend");
         assert_eq!(reply["sleeper_status"], sleeper_status, "{reply}");
         assert_eq!(reply["details"], details, "{reply}");
-        assert_eq!(waker.state(), "OFF");
+        assert_eq!(waker.state(), state);
     }
 }
 

@@ -33,9 +33,9 @@ Settings with a default can be left out.
 | `domain` | The machines call each other `name.domain`, or `name.local` (mDNS) if that doesn't resolve |
 | `port` | HTTP port (default 51339) |
 | `default_request_timeout` | Seconds the waker waits for the sleeper to answer (default 4) |
-| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 60). The waker learns it from them |
+| `heartbeat_interval` | Seconds between the sleeper's heartbeats (default 5). The waker learns it from them |
 | `heartbeat_miss_threshold` | Missed heartbeats before the sleeper counts as off (default 3) |
-| `wake_timeout` | Seconds to wait for a heartbeat after a wake (default 120) |
+| `wake_timeout` | Seconds to wait for a heartbeat after a wake (default 30). A later one still turns the state to `ON` |
 | **`[waker]`** | |
 | `name` | The waker's hostname |
 | `wol_exec` | Path to `etherwake` (default `/usr/sbin/etherwake`) |

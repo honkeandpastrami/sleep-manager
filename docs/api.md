@@ -15,7 +15,7 @@ From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [s
 | `GET /waker/suspend` | Asks the sleeper to suspend |
 | `GET /waker/status` | The sleeper's state, without contacting it |
 | `GET /waker/config` | All settings but the API key and the TLS paths |
-| `POST /waker/heartbeat` | The sleeper reports it's awake, and the seconds to its next report: `{"interval": 60}` |
+| `POST /waker/heartbeat` | The sleeper reports it's awake, and the seconds to its next report: `{"interval": 5}` |
 | `GET /sleeper/suspend` | Suspends the sleeper a few seconds after answering |
 | `GET /sleeper/status` | `systemctl is-system-running`. A 500 for anything but `running` |
 | `GET /sleeper/config` | The same as `/waker/config` |
@@ -33,11 +33,11 @@ From other machines, send the key over HTTPS if [TLS](setup.md#tls) is on, or [s
 | `ON` | `on` | Heartbeats arrive |
 | `FAILED` | `failed` | No heartbeat within `wake_timeout`. Waking again retries |
 
-After a suspend, heartbeats are ignored for two intervals, so a late one doesn't turn the state back to `ON`.
+After a suspend, heartbeats are ignored for 20 seconds, so a late one doesn't turn the state back to `ON`.
 
 ## Suspend
 
-`/waker/suspend` answers 200 even when the sleeper can't be reached. Check for `sleeper_status`, which is `down` (no answer) or `error` (a bad one):
+`/waker/suspend` answers 200 even when the sleeper can't be reached. Check for `sleeper_status`, which is `down` (no answer, and the state is now `OFF`) or `error` (it refused, and the state is `ON`):
 
 ```json
 {"op": "suspend", "sleeper_status": "down", "error": "Sleeper machine is not reachable", "details": "Request to sleeper timed out"}

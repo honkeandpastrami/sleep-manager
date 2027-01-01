@@ -35,7 +35,7 @@ module.exports.sign = sign;
  *   name          - Accessory display name
  *   waker_url     - Base URL of the waker (e.g. "http://waker_url:51339")
  *   api_key       - common.api_key from the sleep-manager config. Signs requests, never sent
- *   poll_interval - Status poll interval in seconds (default: 30)
+ *   poll_interval - Status poll interval in seconds (default: 5)
  *   waker_name    - Waker hostname for the serial number (optional; defaults to hostname in waker_url)
  */
 class SleepManagerSwitch {
@@ -44,7 +44,7 @@ class SleepManagerSwitch {
     this.name = config.name || "Sleep Manager";
     this.wakerUrl = (config.waker_url || "").replace(/\/$/, "");
     this.apiKey = config.api_key || "";
-    this.pollInterval = (config.poll_interval || 30) * 1000;
+    this.pollInterval = (config.poll_interval || 5) * 1000;
 
     if (!this.wakerUrl) {
       this.log.error("homebridge-sleep-manager: waker_url is required in config");
