@@ -28,6 +28,10 @@ impl State {
 /// Until the first heartbeat, in seconds.
 const DEFAULT_INTERVAL: f64 = 60.0;
 
+/// Longest a sleeper that accepted a suspend may go on sending heartbeats, in
+/// seconds. sleep-manager-delay.service takes the first 5.
+const SUSPEND_GRACE: f64 = 20.0;
+
 #[derive(Debug)]
 pub struct Settings {
     pub wake_timeout: f64,
@@ -73,17 +77,26 @@ impl Sleeper {
     }
 
     /// Off right away. Heartbeats sent before the sleeper is really asleep
-    /// must not turn it back on, so they are ignored for two intervals.
+    /// must not turn it back on, so they are ignored for a while.
     pub fn suspend_requested(&mut self, now: f64) {
         self.suspend_requested = Some(now);
         self.set(State::Off, "suspend requested");
     }
 
+    /// The sleeper answered, so it's on.
+    pub fn suspend_refused(&mut self, now: f64) {
+        self.suspend_requested = None;
+        self.last_heartbeat = now;
+        self.set(State::On, "suspend refused");
+    }
+
     /// `interval` is when to expect the next one, if the sleeper said so.
     pub fn heartbeat(&mut self, now: f64, interval: Option<f64>) -> State {
         self.interval = interval.unwrap_or(self.interval);
-        let window = 2.0 * self.interval;
-        if self.suspend_requested.is_some_and(|at| now - at < window) {
+        if self
+            .suspend_requested
+            .is_some_and(|at| now - at < SUSPEND_GRACE)
+        {
             tracing::debug!("heartbeat ignored: suspend requested");
             return self.state;
         }
@@ -93,7 +106,7 @@ impl Sleeper {
         self.state
     }
 
-    /// Applies the timeouts. Called every few seconds.
+    /// Applies the timeouts. Called every second.
     pub fn check_timeouts(&mut self, now: f64) {
         let silence = self.interval * self.settings.miss_threshold;
         match self.state {

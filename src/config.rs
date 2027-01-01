@@ -70,13 +70,13 @@ mod defaults {
         4.0
     }
     pub fn heartbeat_interval() -> f64 {
-        60.0
+        5.0
     }
     pub fn heartbeat_miss_threshold() -> f64 {
         3.0
     }
     pub fn wake_timeout() -> f64 {
-        120.0
+        30.0
     }
     pub fn wol_exec() -> String {
         "/usr/sbin/etherwake".into()

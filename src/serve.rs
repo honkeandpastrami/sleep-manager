@@ -24,7 +24,7 @@ use crate::host::{Names, Role};
 use crate::listener::{Client, Connections};
 use crate::tls;
 
-const TIMEOUT_CHECK: Duration = Duration::from_secs(10);
+const TIMEOUT_CHECK: Duration = Duration::from_secs(1);
 
 /// Largest request body. A heartbeat is under 100 bytes.
 const MAX_BODY: usize = 1024 * 1024;

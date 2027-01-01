@@ -15,7 +15,8 @@ pub fn wake(app: &App, _: &Request) -> Result<Value, Error> {
     Ok(json!({"op": "wake", "state": state.as_str()}))
 }
 
-/// Off from here on, even if the sleeper can't be reached.
+/// Off from here on, even if the sleeper can't be reached. One that refuses is
+/// still on.
 pub fn suspend(app: &App, _: &Request) -> Result<Value, Error> {
     app.sleeper().suspend_requested((app.system.now)());
 
@@ -36,6 +37,7 @@ pub fn suspend(app: &App, _: &Request) -> Result<Value, Error> {
     if answer.status >= 400 {
         let error = format!("Sleeper responded with error code {}", answer.status);
         tracing::warn!("{error}");
+        app.sleeper().suspend_refused((app.system.now)());
         return Ok(unreachable("error", &error, &answer.text));
     }
     let Ok(body) = serde_json::from_str::<Value>(&answer.text) else {

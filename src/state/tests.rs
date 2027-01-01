@@ -79,8 +79,18 @@ fn heartbeats_right_after_a_suspend_are_ignored() {
     s.heartbeat(0.0, None);
     s.suspend_requested(10.0);
     assert_eq!(s.state(), State::Off);
-    assert_eq!(s.heartbeat(129.9, None), State::Off);
-    assert_eq!(s.heartbeat(130.0, None), State::On);
+    assert_eq!(s.heartbeat(29.9, None), State::Off);
+    assert_eq!(s.heartbeat(30.0, None), State::On);
+}
+
+#[test]
+fn a_refused_suspend_leaves_it_on() {
+    let mut s = sleeper();
+    s.heartbeat(0.0, None);
+    s.suspend_requested(10.0);
+    s.suspend_refused(14.0);
+    assert_eq!(s.state(), State::On);
+    assert_eq!(s.heartbeat(15.0, None), State::On);
 }
 
 #[test]
@@ -102,6 +112,10 @@ fn the_sleeper_sets_the_interval() {
 
     // The last one stays, and an ignored heartbeat can still change it.
     s.suspend_requested(400.0);
-    assert_eq!(s.heartbeat(599.9, None), State::Off);
-    assert_eq!(s.heartbeat(500.0, Some(10.0)), State::On);
+    assert_eq!(s.heartbeat(419.9, Some(10.0)), State::Off);
+    assert_eq!(s.heartbeat(420.0, None), State::On);
+    s.check_timeouts(450.0);
+    assert_eq!(s.state(), State::On);
+    s.check_timeouts(450.1);
+    assert_eq!(s.state(), State::Off);
 }
