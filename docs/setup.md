@@ -2,7 +2,7 @@
 
 ## Install
 
-On both machines, Debian 12 or 13 (amd64, armhf, arm64), from the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo):
+On both machines, Debian 12 or 13 (amd64, arm64), from the [honkeandpastrami apt repository](https://github.com/honkeandpastrami/debian-repo):
 
 ```bash
 sudo curl -fsSLo /etc/apt/keyrings/honkeandpastrami.pgp https://honkeandpastrami.github.io/debian-repo/honkeandpastrami.pgp

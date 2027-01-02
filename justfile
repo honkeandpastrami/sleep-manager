@@ -15,7 +15,7 @@ check:
     cargo test --locked
     node --test tests/plugin.test.js
 
-# Build the Debian package for one architecture (amd64, armhf or arm64).
+# Build the Debian package for one architecture (amd64 or arm64).
 deb arch:
     packaging/build-deb {{arch}}
 
