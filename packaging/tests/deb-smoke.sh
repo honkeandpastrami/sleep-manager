@@ -6,7 +6,7 @@
 # Installs the package with apt over a stand-in for 4.1, checks its files and
 # what its scripts do, runs the service as its own user and its helper as root
 # until /health answers, then purges it.
-# An armhf or arm64 package needs qemu-user registered with binfmt_misc.
+# An arm64 package needs qemu-user registered with binfmt_misc.
 # Uses port 51339 on the host.
 # Uses docker unless CONTAINER is set (e.g. CONTAINER=podman).
 
@@ -18,9 +18,8 @@ version=${3:-}
 run=${CONTAINER:-docker}
 case $deb in
     *_amd64.deb) platform=linux/amd64 ;;
-    *_armhf.deb) platform=linux/arm/v7 ;;
     *_arm64.deb) platform=linux/arm64 ;;
-    *) echo "not an amd64, armhf or arm64 package: $deb" >&2; exit 2 ;;
+    *) echo "not an amd64 or arm64 package: $deb" >&2; exit 2 ;;
 esac
 
 # shellcheck disable=SC2016 # the script runs in the container

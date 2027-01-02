@@ -6,12 +6,12 @@ One Rust binary for both machines, plus a JavaScript Homebridge plugin in the sa
 
 ```bash
 just check                      # format, lints, licenses, shell scripts, tests
-just deb amd64                  # build a package: amd64, armhf or arm64
-just deb-smoke armhf bookworm   # build one, install and run it in a Debian container
+just deb amd64                  # build a package: amd64 or arm64
+just deb-smoke arm64 bookworm   # build one, install and run it in a Debian container
 just two-machines trixie        # a waker and a sleeper together, in containers
 ```
 
-Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for armhf and arm64.
+Needs `node`, `cargo-deny`, `shellcheck`, `cargo-zigbuild`, `zig` and `cargo-deb`. The last two recipes need docker, and qemu for arm64.
 
 ## Hard rules
 
